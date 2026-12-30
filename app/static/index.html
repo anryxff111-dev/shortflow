@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShortsFlow Studio — End-to-End YouTube Automation</title>
+  <meta name="description" content="Automated YouTube Shorts studio for trending topic research, scriptwriting, Edge-TTS voiceovers, FFmpeg 9:16 rendering, dynamic captions, and YouTube Data API publishing." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23dc2626'/%3E%3Cpath d='M12 9l11 7-11 7V9z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <header class="topbar">
+      <div class="brand-cluster">
+        <div class="brand-mark" aria-hidden="true">▶</div>
+        <div>
+          <h1 id="channel-heading">ShortsFlow Studio</h1>
+          <p class="brand-subtitle">End-to-End YouTube Shorts Automation Engine</p>
+        </div>
+      </div>
+
+      <nav class="tab-nav" aria-label="Studio Sections">
+        <button id="nav-queue" class="tab-btn active" data-tab="queue" type="button">Videos &amp; Preview</button>
+        <button id="nav-radar" class="tab-btn" data-tab="radar" type="button">Topic Radar</button>
+        <button id="nav-automation" class="tab-btn" data-tab="automation" type="button">Schedule &amp; Setup</button>
+      </nav>
+
+      <div class="status-cluster">
+        <div id="badge-youtube" class="status-chip chip-muted" title="YouTube API Status">
+          <span class="dot"></span>
+          <span id="badge-youtube-text">Checking YouTube...</span>
+        </div>
+        <div id="badge-scheduler" class="status-chip chip-muted" title="Cron Scheduler Status">
+          <span class="dot"></span>
+          <span id="badge-scheduler-text">Scheduler Off</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Compact Metrics Strip -->
+      <section class="metrics-strip" aria-label="Pipeline Summary">
+        <div class="metric-item">
+          <span class="metric-label">Total Shorts</span>
+          <strong id="stat-total" class="metric-value">0</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">Rendered Ready</span>
+          <strong id="stat-completed" class="metric-value">0</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">Published to YouTube</span>
+          <strong id="stat-uploaded" class="metric-value">0</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">Active Pipeline</span>
+          <strong id="stat-active" class="metric-value">0</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label">Next Scheduled Run</span>
+          <strong id="stat-next-run" class="metric-value mono-sm">Manual only</strong>
+        </div>
+      </section>
+
+      <!-- TAB 1: Queue, Live Pipeline & 9:16 Video Inspector -->
+      <section id="tab-queue" class="tab-panel active">
+        <div class="composer-bar">
+          <div class="composer-fields">
+            <div class="field">
+              <label for="select-niche">Channel Niche</label>
+              <select id="select-niche"></select>
+            </div>
+            <div class="field">
+              <label for="select-voice">AI Voiceover</label>
+              <select id="select-voice"></select>
+            </div>
+            <div class="field">
+              <label for="select-privacy">Upload Mode</label>
+              <select id="select-privacy">
+                <option value="scheduled">Scheduled (+2h UTC)</option>
+                <option value="public">Public Immediately</option>
+                <option value="unlisted">Unlisted Draft</option>
+                <option value="private">Private Draft</option>
+              </select>
+            </div>
+            <div class="field field-wide">
+              <label for="input-custom-topic">Topic Override (Optional — leave blank for live trend discovery)</label>
+              <input id="input-custom-topic" type="text" placeholder="e.g., Why Photonic Chips Could Replace Silicon" />
+            </div>
+          </div>
+          <div class="composer-actions">
+            <label class="checkbox-inline" for="check-auto-upload">
+              <input id="check-auto-upload" type="checkbox" checked />
+              <span>Auto-upload to YouTube</span>
+            </label>
+            <button id="btn-run-short" class="btn-primary" type="button">Generate New Short</button>
+          </div>
+        </div>
+
+        <!-- Live Job Progress Bar -->
+        <div id="live-banner" class="live-banner hidden" role="status" aria-live="polite">
+          <div class="live-banner-top">
+            <div>
+              <span class="live-tag">RUNNING PIPELINE</span>
+              <strong id="live-job-title">Initializing...</strong>
+            </div>
+            <span id="live-job-percent" class="mono-sm">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="live-progress-fill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+          <div id="live-stage-text" class="live-stage-text">Queued...</div>
+        </div>
+
+        <div class="workspace-split">
+          <!-- Left List: Generated Videos -->
+          <div class="panel queue-panel">
+            <div class="panel-header">
+              <h2>Production Queue</h2>
+              <button id="btn-refresh-jobs" class="btn-ghost" type="button">Refresh</button>
+            </div>
+            <div id="jobs-list" class="jobs-list">
+              <div class="empty-state">No Shorts generated yet. Click "Generate New Short" to run your first end-to-end pipeline.</div>
+            </div>
+          </div>
+
+          <!-- Right Inspector: Video Preview, Thumbnail, Script, SEO, Logs -->
+          <div class="panel inspector-panel">
+            <div class="panel-header">
+              <h2>Short Preview &amp; Metadata</h2>
+              <div id="inspector-actions" class="inspector-actions"></div>
+            </div>
+
+            <div id="inspector-empty" class="empty-state">
+              Select a Short from the Production Queue to watch the 9:16 render, inspect dynamic captions, and review SEO tags.
+            </div>
+
+            <div id="inspector-body" class="inspector-body hidden">
+              <div class="inspector-top">
+                <div class="media-stage">
+                  <div class="media-switcher" role="tablist">
+                    <button id="view-video-btn" class="switch-btn active" data-media="video" type="button">9:16 Short</button>
+                    <button id="view-thumb-btn" class="switch-btn" data-media="thumbnail" type="button">16:9 Thumb</button>
+                    <button id="view-cover-btn" class="switch-btn" data-media="cover" type="button">9:16 Cover</button>
+                  </div>
+                  <div class="viewport-frame">
+                    <video id="preview-video" controls playsinline class="preview-media"></video>
+                    <img id="preview-image" alt="Generated Thumbnail Preview" class="preview-media hidden" />
+                    <div id="preview-placeholder" class="preview-placeholder hidden">Rendering in progress...</div>
+                  </div>
+                </div>
+
+                <div class="meta-details">
+                  <div class="meta-row">
+                    <span class="meta-label">YouTube Title</span>
+                    <h3 id="detail-title" class="detail-title">—</h3>
+                  </div>
+                  <div class="meta-chips" id="detail-badges"></div>
+                  <div class="meta-row">
+                    <span class="meta-label">Description</span>
+                    <p id="detail-description" class="detail-description"></p>
+                  </div>
+                  <div class="meta-row">
+                    <span class="meta-label">SEO Tags</span>
+                    <div id="detail-tags" class="tags-wrap"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="subtabs">
+                <button class="subtab-btn active" data-subtab="scenes" type="button">Scene Script</button>
+                <button class="subtab-btn" data-subtab="logs" type="button">Pipeline Logs</button>
+              </div>
+
+              <div id="subtab-scenes" class="subtab-content active"></div>
+              <div id="subtab-logs" class="subtab-content"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Live Trend & Topic Radar -->
+      <section id="tab-radar" class="tab-panel">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Live Trend &amp; Topic Radar</h2>
+              <p class="panel-sub">Scans Google Trends, Hacker News, Reddit, Wikipedia &amp; your niche bank while filtering past topics automatically.</p>
+            </div>
+            <div class="radar-controls">
+              <select id="radar-niche"></select>
+              <button id="btn-discover-topics" class="btn-primary" type="button">Scan Live Trends</button>
+            </div>
+          </div>
+          <div id="topics-grid" class="topics-grid">
+            <div class="empty-state">Click "Scan Live Trends" to fetch fresh, non-duplicate YouTube Shorts topics.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Automation Schedule, Channel Settings & Setup -->
+      <section id="tab-automation" class="tab-panel">
+        <div class="settings-grid">
+          <form id="settings-form" class="panel">
+            <div class="panel-header">
+              <h2>Autopilot Schedule &amp; Channel Defaults</h2>
+              <button id="btn-save-settings" class="btn-primary" type="submit">Save Configuration</button>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="cfg-channel-name">Studio / Channel Label</label>
+                <input id="cfg-channel-name" type="text" required />
+              </div>
+              <div class="field">
+                <label for="cfg-niche">Default Niche</label>
+                <select id="cfg-niche"></select>
+              </div>
+              <div class="field">
+                <label for="cfg-voice">Default Edge-TTS Voice</label>
+                <select id="cfg-voice"></select>
+              </div>
+              <div class="field">
+                <label for="cfg-privacy">Default YouTube Privacy</label>
+                <select id="cfg-privacy">
+                  <option value="scheduled">Scheduled (+2h UTC)</option>
+                  <option value="public">Public Immediately</option>
+                  <option value="unlisted">Unlisted</option>
+                  <option value="private">Private</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfg-caption-style">Subtitle Style</label>
+                <select id="cfg-caption-style">
+                  <option value="bold_pop">Bold Word-Pop Karaoke (Gold Highlight)</option>
+                  <option value="clean_phrase">Clean Bold Phrase</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfg-duration">Target Short Length (Seconds)</label>
+                <input id="cfg-duration" type="number" min="20" max="58" step="1" />
+              </div>
+            </div>
+
+            <div class="schedule-box">
+              <div class="schedule-header">
+                <label class="checkbox-inline" for="toggle-schedule">
+                  <input id="toggle-schedule" type="checkbox" />
+                  <span>Enable 24/7 Automatic Cron Publishing</span>
+                </label>
+                <label class="checkbox-inline" for="cfg-auto-upload">
+                  <input id="cfg-auto-upload" type="checkbox" />
+                  <span>Upload automatically after render</span>
+                </label>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="input-cron">Cron Expression (5-field UTC/Local)</label>
+                  <input id="input-cron" type="text" class="mono-sm" placeholder="0 13,21 * * *" />
+                </div>
+                <div class="field">
+                  <label for="input-timezone">Timezone (IANA)</label>
+                  <input id="input-timezone" type="text" placeholder="UTC or America/New_York or Asia/Kolkata" />
+                </div>
+              </div>
+
+              <div class="preset-row">
+                <span class="meta-label">Quick Presets:</span>
+                <button type="button" class="btn-ghost cron-preset" data-cron="0 13,21 * * *">2x Daily (13:00 &amp; 21:00)</button>
+                <button type="button" class="btn-ghost cron-preset" data-cron="0 14 * * *">1x Daily (14:00)</button>
+                <button type="button" class="btn-ghost cron-preset" data-cron="0 */6 * * *">Every 6 Hours</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="cfg-notes">Custom Scriptwriting Instructions (Optional)</label>
+              <textarea id="cfg-notes" rows="3" placeholder="e.g., Always end with a surprising statistic or question. Keep tone punchy and fast-paced."></textarea>
+            </div>
+            <div id="settings-feedback" class="feedback-msg hidden"></div>
+          </form>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Integrations &amp; YouTube OAuth Readiness</h2>
+            </div>
+            <div id="integrations-list" class="integrations-list"></div>
+
+            <div class="setup-guide">
+              <h3>Connecting Your YouTube Channel</h3>
+              <ol>
+                <li>Enable <strong>YouTube Data API v3</strong> in Google Cloud Console and create an <strong>OAuth Desktop App</strong> client.</li>
+                <li>Save the downloaded JSON as <code>data/client_secret.json</code> and run <code>python -m app.cli auth-youtube</code> once, OR add <code>YOUTUBE_CLIENT_ID</code>, <code>YOUTUBE_CLIENT_SECRET</code>, and <code>YOUTUBE_REFRESH_TOKEN</code> to <code>.env</code>.</li>
+                <li>For <strong>free 24/7 cloud scheduling</strong> without running a server, push this repo to GitHub and add those keys in <em>Repository Secrets</em> — <code>.github/workflows/auto-publish.yml</code> runs automatically twice daily.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="alert"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

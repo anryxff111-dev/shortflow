@@ -1,0 +1,9 @@
+[project]
+name = "youtube-shorts-automator"
+version = "1.0.0"
+description = "End-to-end automated YouTube Shorts production and publishing system"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

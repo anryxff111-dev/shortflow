@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Shortflow</title>
+  <meta name="description" content="Privacy Policy for Shortflow YouTube Shorts Automation Studio." />
+  <link rel="icon" type="image/png" href="./logo-120x120.png" />
+  <style>
+    :root {
+      --bg: #f6f5f1;
+      --surface: #ffffff;
+      --ink: #14171c;
+      --muted: #525866;
+      --border: rgba(20, 23, 28, 0.1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.7;
+    }
+    .wrap { max-width: 840px; margin: 0 auto; padding: 36px 20px 60px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap; padding-bottom: 20px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+    .brand img { width: 40px; height: 40px; border-radius: 10px; }
+    nav { display: flex; gap: 18px; }
+    nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 0.92rem; }
+    nav a.active, nav a:hover { color: var(--ink); }
+    article {
+      margin-top: 24px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 32px;
+    }
+    h1 { margin-top: 0; font-size: 1.7rem; letter-spacing: -0.02em; }
+    h2 { margin-top: 26px; font-size: 1.15rem; }
+    p, li { color: var(--muted); }
+    strong { color: var(--ink); }
+    code { background: #efede7; padding: 2px 6px; border-radius: 4px; font-size: 0.88em; color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="./index.html">
+        <img src="./logo-120x120.png" alt="Shortflow logo" />
+        <strong>Shortflow</strong>
+      </a>
+      <nav aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a class="active" href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms of Service</a>
+      </nav>
+    </header>
+
+    <article>
+      <h1>Privacy Policy for Shortflow</h1>
+      <p><strong>Effective Date:</strong> December 30, 2026</p>
+      <p>
+        This Privacy Policy explains how <strong>Shortflow</strong> ("we", "our", or "the Application") accesses, uses,
+        stores, and protects information when you connect your Google and YouTube account to automate video creation
+        and publishing.
+      </p>
+
+      <h2>1. Data We Access via Google APIs</h2>
+      <p>When you authorize Shortflow through Google OAuth 2.0, the Application requests only the permissions needed for channel automation:</p>
+      <ul>
+        <li><code>https://www.googleapis.com/auth/youtube.upload</code> — used solely to upload and schedule YouTube Shorts videos and thumbnails that you initiate or schedule.</li>
+        <li><code>https://www.googleapis.com/auth/youtube.readonly</code> — used solely to verify your connected YouTube channel name and status inside your dashboard.</li>
+      </ul>
+
+      <h2>2. How Your Data Is Used</h2>
+      <p>
+        Your Google and YouTube authorization credentials and channel metadata are used strictly to generate, preview,
+        and publish video content to your own YouTube channel as configured by you. Shortflow does <strong>not</strong>
+        sell, rent, trade, or transfer your Google user data to third parties, advertisers, or data brokers.
+      </p>
+
+      <h2>3. Storage, Retention &amp; Security</h2>
+      <p>
+        OAuth tokens and rendered video metadata are stored strictly within your private runtime environment or user-configured
+        encrypted secrets. You can revoke Shortflow's access at any time via your Google Account permissions page
+        (<a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>)
+        and delete local job history directly from the Shortflow dashboard.
+      </p>
+
+      <h2>4. Google API Services User Data Policy</h2>
+      <p>
+        Shortflow's use and transfer to any other app of information received from Google APIs will adhere to the
+        <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>,
+        including the Limited Use requirements.
+      </p>
+
+      <h2>5. YouTube API Services</h2>
+      <p>
+        Shortflow uses YouTube API Services. By using Shortflow, you are also bound by the
+        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a> and the
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.
+      </p>
+
+      <h2>6. Contact Us</h2>
+      <p>
+        For questions, data deletion requests, or privacy support regarding Shortflow, contact:
+        <strong><a href="mailto:soloman860466@gmail.com">soloman860466@gmail.com</a></strong>
+      </p>
+    </article>
+  </div>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shortflow — Automated YouTube Shorts Studio</title>
+  <meta name="description" content="Shortflow is an automated creator studio for researching trending topics, generating 9:16 vertical Shorts, and scheduling uploads via YouTube Data API v3." />
+  <link rel="icon" type="image/png" href="./logo-120x120.png" />
+  <style>
+    :root {
+      --bg: #f6f5f1;
+      --surface: #ffffff;
+      --ink: #14171c;
+      --muted: #525866;
+      --border: rgba(20, 23, 28, 0.1);
+      --accent: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 36px 20px 60px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap; padding-bottom: 24px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand img { width: 48px; height: 48px; border-radius: 12px; }
+    .brand h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
+    nav { display: flex; gap: 18px; flex-wrap: wrap; }
+    nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 0.92rem; }
+    nav a:hover, nav a.active { color: var(--ink); }
+    .hero {
+      margin-top: 28px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 32px;
+    }
+    .hero h2 { margin: 0 0 12px; font-size: 1.75rem; letter-spacing: -0.025em; }
+    .hero p { margin: 0 0 16px; color: var(--muted); font-size: 1.02rem; }
+    .grid {
+      margin-top: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 1rem; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    footer {
+      margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--border);
+      font-size: 0.88rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    }
+    footer a { color: var(--ink); font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <img src="./logo-120x120.png" alt="Shortflow logo" />
+        <div>
+          <h1>Shortflow</h1>
+          <div style="font-size: 0.85rem; color: var(--muted);">Automated YouTube Shorts Studio</div>
+        </div>
+      </div>
+      <nav aria-label="Primary">
+        <a class="active" href="./index.html">Home</a>
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms of Service</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h2>End-to-End Automation for YouTube Shorts Creators</h2>
+        <p>
+          <strong>Shortflow</strong> is a creator productivity application that helps channel owners discover trending
+          topics, draft original scripts, synthesize voiceovers, render 9:16 vertical videos with captions, and upload
+          or schedule videos directly to their own authorized YouTube channel via the official YouTube Data API v3.
+        </p>
+        <p>
+          Access to Google and YouTube accounts is strictly limited to user-authorized uploads and channel metadata
+          verification. Shortflow complies with the Google API Services User Data Policy.
+        </p>
+      </section>
+
+      <section class="grid" aria-label="Core Features">
+        <div class="card">
+          <h3>1. Topic Discovery &amp; Scripts</h3>
+          <p>Identifies non-duplicate trending topics and generates concise 30–55 second video scripts and SEO metadata.</p>
+        </div>
+        <div class="card">
+          <h3>2. Automated 9:16 Rendering</h3>
+          <p>Creates neural narration, synced word-level captions, vertical video frames, and cover thumbnails using FFmpeg.</p>
+        </div>
+        <div class="card">
+          <h3>3. Authorized YouTube Publishing</h3>
+          <p>Uploads finished Shorts and schedules publish times strictly to the channel explicitly authorized by the user.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div>Contact: <a href="mailto:soloman860466@gmail.com">soloman860466@gmail.com</a></div>
+      <div>
+        <a href="./privacy.html">Privacy Policy</a> ·
+        <a href="./terms.html">Terms of Service</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
