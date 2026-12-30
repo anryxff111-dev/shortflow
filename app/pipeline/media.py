@@ -17,6 +17,7 @@ from app.pipeline.scriptwriter import SceneCue
 logger = logging.getLogger(__name__)
 
 FONT_BOLD = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+FONT_BOLD_ITALIC = "/usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf"
 FONT_REG = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
 
 MOOD_PALETTES: dict[str, tuple[tuple[int, int, int], tuple[int, int, int], tuple[int, int, int]]] = {
@@ -27,12 +28,15 @@ MOOD_PALETTES: dict[str, tuple[tuple[int, int, int], tuple[int, int, int], tuple
     "outro": ((20, 26, 38), (44, 62, 86), (56, 189, 248)),
 }
 
-# Verified clean, high-resolution, open-license pet video files from Wikimedia Commons (pre-vetted)
+# Verified clean, open-license Cat & Puppy HD video clips from Wikimedia Commons
 WIKIMEDIA_PET_CLIPS = [
     "https://upload.wikimedia.org/wikipedia/commons/7/7a/Black_and_tuxedo_kittens.webm",
+    "https://upload.wikimedia.org/wikipedia/commons/4/47/Cat_and_kittens.webm",
+    "https://upload.wikimedia.org/wikipedia/commons/1/18/Cat_making_noises_at_the_birds_outside.webm",
+    "https://upload.wikimedia.org/wikipedia/commons/9/94/Green_eyed_cat.webm",
+    "https://upload.wikimedia.org/wikipedia/commons/7/72/Three_orange_kittens_following_their_mother.webm",
     "https://upload.wikimedia.org/wikipedia/commons/2/21/Puppy_playing.webm",
     "https://upload.wikimedia.org/wikipedia/commons/0/04/Goldendoodle_and_Black_Lab_puppies_play_fighting_in_slow_motion.webm",
-    "https://upload.wikimedia.org/wikipedia/commons/5/54/Goldendoodle_and_Black_Lab_puppies_playing_in_slow_motion.webm",
     "https://upload.wikimedia.org/wikipedia/commons/3/3f/Christmas_Puppy_ctr.webm",
 ]
 
@@ -147,106 +151,144 @@ def _render_editorial_backdrop(
     img.save(str(image_path), quality=94)
 
 
+def _draw_stroked_text(
+    draw: ImageDraw.ImageDraw,
+    pos: tuple[int, int],
+    text: str,
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    fill: tuple[int, int, int, int],
+    stroke_width: int = 6,
+    stroke_fill: tuple[int, int, int, int] = (8, 10, 14, 255),
+) -> None:
+    x, y = pos
+    # Soft drop shadow
+    draw.text(
+        (x + 3, y + 4),
+        text,
+        font=font,
+        fill=(0, 0, 0, 140),
+        stroke_width=stroke_width,
+        stroke_fill=(0, 0, 0, 140),
+    )
+    draw.text(
+        (x, y),
+        text,
+        font=font,
+        fill=fill,
+        stroke_width=stroke_width,
+        stroke_fill=stroke_fill,
+    )
+
+
 def render_ranking_overlay_png(
     overlay_path: Path,
     banner_top: str,
     banner_highlight: str,
     all_scenes: list[SceneCue],
     active_rank: int,
+    banner_subhook: str = "(Don't miss the last one!)",
+    reaction_pop: str = "",
 ) -> Path:
-    """Create a viral 1080x1920 transparent PNG with top hook banner and progressive 1-5 leaderboard."""
+    """Render authentic viral Ranking Shorts overlay matching AniRank/Niki Ranks/Epic Replay style."""
     width, height = 1080, 1920
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
     try:
-        top_font = ImageFont.truetype(FONT_BOLD, 64)
-        hi_font = ImageFont.truetype(FONT_BOLD, 72)
-        rank_num_font = ImageFont.truetype(FONT_BOLD, 34)
-        rank_lbl_font = ImageFont.truetype(FONT_BOLD, 30)
+        title_font = ImageFont.truetype(FONT_BOLD_ITALIC, 66)
+        hi_font = ImageFont.truetype(FONT_BOLD_ITALIC, 70)
+        sub_font = ImageFont.truetype(FONT_BOLD, 34)
+        rank_num_font = ImageFont.truetype(FONT_BOLD_ITALIC, 58)
+        rank_lbl_font = ImageFont.truetype(FONT_BOLD_ITALIC, 46)
+        pop_font = ImageFont.truetype(FONT_BOLD_ITALIC, 84)
     except Exception:
-        top_font = hi_font = rank_num_font = rank_lbl_font = ImageFont.load_default()
+        title_font = hi_font = sub_font = rank_num_font = rank_lbl_font = pop_font = ImageFont.load_default()
 
-    # Soft top readability scrim so white/gold hook text pops over any clip
-    for y in range(290):
-        alpha = int(170 * (1.0 - y / 290.0))
-        draw.line([(0, y), (width, y)], fill=(8, 10, 16, alpha))
+    # 1. Pure black top header band (0..235) fading smoothly into video (235..325)
+    draw.rectangle([0, 0, width, 235], fill=(0, 0, 0, 255))
+    for y in range(235, 325):
+        alpha = int(255 * (1.0 - (y - 235) / 90.0))
+        draw.line([(0, y), (width, y)], fill=(0, 0, 0, alpha))
 
-    # Top centered viral hook banner (Line 1 white, Line 2 gold)
-    top_text = (banner_top or "RANKING FUNNIEST").upper()
-    hi_text = (banner_highlight or "PET MOMENTS").upper()
-    tb1 = draw.textbbox((0, 0), top_text, font=top_font, stroke_width=6)
-    w1 = tb1[2] - tb1[0]
-    draw.text(
-        ((width - w1) // 2, 82),
-        top_text,
-        font=top_font,
-        fill=(255, 255, 255, 255),
-        stroke_width=6,
-        stroke_fill=(10, 12, 18, 255),
-    )
+    # Multi-color viral Line 1: e.g. "Ranking" (white) + "BEST" (cyan)
+    top_words = (banner_top or "Ranking BEST").strip().split()
+    if len(top_words) >= 2:
+        part_a = " ".join(top_words[:-1]) + " "
+        part_b = top_words[-1]
+    else:
+        part_a = (banner_top or "Ranking ")
+        part_b = ""
 
-    tb2 = draw.textbbox((0, 0), hi_text, font=hi_font, stroke_width=7)
-    w2 = tb2[2] - tb2[0]
-    draw.text(
-        ((width - w2) // 2, 154),
-        hi_text,
-        font=hi_font,
-        fill=(250, 204, 21, 255),
-        stroke_width=7,
-        stroke_fill=(10, 12, 18, 255),
-    )
+    w_a = draw.textlength(part_a, font=title_font)
+    w_b = draw.textlength(part_b, font=title_font)
+    start_x1 = int((width - (w_a + w_b)) // 2)
+    draw.text((start_x1, 46), part_a, font=title_font, fill=(255, 255, 255, 255))
+    if part_b:
+        draw.text((start_x1 + int(w_a), 46), part_b, font=title_font, fill=(56, 189, 248, 255))
 
-    # Map ranks 1..5 to their labels (revealed progressively as countdown goes 5 -> 1)
+    # Line 2: Bright Gold highlight (e.g. "POLITE PETS")
+    hi_text = (banner_highlight or "PET MOMENTS").strip().upper()
+    w_hi = draw.textlength(hi_text, font=hi_font)
+    draw.text((int((width - w_hi) // 2), 120), hi_text, font=hi_font, fill=(250, 204, 21, 255))
+
+    # Line 3: Bright green retention sub-hook "(Don't miss the last one!)"
+    sub_text = (banner_subhook or "(Don't miss the last one!)").strip()
+    w_sub = draw.textlength(sub_text, font=sub_font)
+    draw.text((int((width - w_sub) // 2), 204), sub_text, font=sub_font, fill=(74, 222, 128, 255))
+
+    # 2. Floating colored 1..5 numbers (NO dark boxes!) — blank until revealed
     rank_map: dict[int, str] = {}
     for sc in all_scenes:
         if sc.rank is not None:
-            rank_map[int(sc.rank)] = (sc.rank_label or sc.visual_caption or "CLIP").upper()
+            rank_map[int(sc.rank)] = (sc.rank_label or "Moment").strip()
 
-    badge_colors = {
+    num_colors = {
         1: (250, 204, 21, 255),   # Gold
-        2: (226, 232, 240, 255),  # Silver
-        3: (251, 146, 60, 255),   # Bronze
-        4: (56, 189, 248, 255),   # Sky
-        5: (167, 139, 250, 255),  # Lavender
+        2: (56, 189, 248, 255),   # Sky Blue
+        3: (248, 113, 113, 255),  # Coral Red
+        4: (96, 165, 250, 255),   # Blue
+        5: (74, 222, 128, 255),   # Neon Green
     }
 
-    start_y = 266
-    row_h = 52
-    gap = 8
-    box_x = 30
-    box_w = 376
+    start_y = 430
+    row_step = 88
+    left_x = 48
 
     for r in range(1, 6):
-        y0 = start_y + (r - 1) * (row_h + gap)
-        y1 = y0 + row_h
+        y0 = start_y + (r - 1) * row_step
         is_active = r == active_rank
         is_revealed = r >= active_rank
 
-        bg_fill = (14, 18, 28, 225) if is_active else (10, 14, 22, 165)
-        border_col = (250, 204, 21, 255) if is_active else (255, 255, 255, 55)
-        border_w = 3 if is_active else 1
+        num_str = f"{r}."
+        ncol = num_colors.get(r, (255, 255, 255, 255))
+        _draw_stroked_text(draw, (left_x, y0), num_str, font=rank_num_font, fill=ncol, stroke_width=7)
 
-        draw.rounded_rectangle([box_x, y0, box_x + box_w, y1], radius=13, fill=bg_fill, outline=border_col, width=border_w)
+        if is_revealed:
+            lbl = rank_map.get(r, "")
+            lbl_fill = (255, 255, 255, 255) if is_active else (241, 245, 249, 215)
+            _draw_stroked_text(
+                draw,
+                (left_x + 76, y0 + 8),
+                lbl[:20],
+                font=rank_lbl_font,
+                fill=lbl_fill,
+                stroke_width=6,
+            )
 
-        # Rank number pill
-        bcol = badge_colors.get(r, (203, 213, 225, 255))
-        draw.rounded_rectangle([box_x + 7, y0 + 7, box_x + 51, y1 - 7], radius=9, fill=bcol)
-        num_str = str(r)
-        nb = draw.textbbox((0, 0), num_str, font=rank_num_font)
-        nw = nb[2] - nb[0]
-        nh = nb[3] - nb[1]
-        draw.text(
-            (box_x + 7 + (44 - nw) // 2, y0 + (row_h - nh) // 2 - 4),
-            num_str,
-            font=rank_num_font,
-            fill=(15, 18, 25, 255),
+    # 3. Playful bottom-center reaction pop (like "PAWS!" / "CUDDLE TIME?!")
+    if reaction_pop.strip():
+        pop = reaction_pop.strip().upper()
+        w_pop = draw.textlength(pop, font=pop_font)
+        pop_x = int((width - w_pop) // 2)
+        pop_y = 1485
+        _draw_stroked_text(
+            draw,
+            (pop_x, pop_y),
+            pop,
+            font=pop_font,
+            fill=(249, 168, 212, 255),  # Playful pastel pink with thick black outline
+            stroke_width=9,
         )
-
-        # Label text
-        label = rank_map.get(r, "CLIP") if is_revealed else "???"
-        text_fill = (250, 204, 21, 255) if is_active else ((248, 250, 252, 250) if is_revealed else (148, 163, 184, 195))
-        draw.text((box_x + 64, y0 + 10), label[:19], font=rank_lbl_font, fill=text_fill)
 
     overlay_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(str(overlay_path), format="PNG")
@@ -348,25 +390,30 @@ def _compose_clip_with_blur_and_overlay(
     duration: float,
     overlay_png: Path | None = None,
 ) -> None:
-    """Compose a full-screen 9:16 viral clip: blurred moving backdrop + tall vivid foreground + ranking overlay."""
+    """Compose full-screen 9:16 clip: video fills below top black header (y=235..1920) cleanly."""
     w, h, _ = _probe_video_stream(source_video)
-    is_tall_portrait = w > 0 and h > 0 and (h / w) >= 1.35
+    aspect = (h / w) if (w > 0 and h > 0) else 1.0
 
     if overlay_png and overlay_png.exists():
-        if is_tall_portrait:
+        if aspect >= 0.85:
+            # Square or portrait clips fill the full 1080x1685 canvas under the black header!
             fc = (
-                "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
-                "setsar=1,fps=30,eq=contrast=1.06:saturation=1.14,unsharp=5:5:0.7[vid];"
-                "[vid][1:v]overlay=0:0:format=auto,format=yuv420p[vout]"
+                "[0:v]scale=1080:1685:force_original_aspect_ratio=increase,crop=1080:1685,"
+                "setsar=1,fps=30,eq=contrast=1.06:saturation=1.15,unsharp=5:5:0.75[vid];"
+                "color=c=black:s=1080x1920:r=30[blk];"
+                "[blk][vid]overlay=0:235:shortest=1[comp];"
+                "[comp][1:v]overlay=0:0:format=auto,format=yuv420p[vout]"
             )
         else:
-            # Make foreground tall enough (1080x1240) so video dominates screen cleanly with minimal blur bars
+            # Wide 16:9 clips: blurred moving fill + zoomed tall 1080x1280 center so action fills cleanly
             fc = (
-                "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
-                "boxblur=26:4,eq=brightness=-0.20:saturation=1.15,setsar=1,fps=30[bg];"
-                "[0:v]scale=1080:1240:force_original_aspect_ratio=increase,crop=1080:1240,"
-                "eq=contrast=1.06:saturation=1.14,unsharp=5:5:0.75,setsar=1,fps=30[fg];"
-                "[bg][fg]overlay=0:310[comp];"
+                "[0:v]scale=1080:1685:force_original_aspect_ratio=increase,crop=1080:1685,"
+                "boxblur=28:4,eq=brightness=-0.16:saturation=1.15,setsar=1,fps=30[bg];"
+                "[0:v]scale=1080:1280:force_original_aspect_ratio=increase,crop=1080:1280,"
+                "eq=contrast=1.06:saturation=1.15,unsharp=5:5:0.75,setsar=1,fps=30[fg];"
+                "[bg][fg]overlay=0:180[stage];"
+                "color=c=black:s=1080x1920:r=30[blk];"
+                "[blk][stage]overlay=0:235:shortest=1[comp];"
                 "[comp][1:v]overlay=0:0:format=auto,format=yuv420p[vout]"
             )
         cmd = [
@@ -495,7 +542,7 @@ async def _fetch_free_pet_videos(
     cache_dir: Path,
     seed: str,
 ) -> list[Path]:
-    """Fetch real HD pet video clips (random.dog MP4 pool + Wikimedia Commons HD cat/puppy videos)."""
+    """Fetch real HD Cat & Dog video clips, prioritizing square/portrait aspect ratios."""
     pet_cache = cache_dir / "pets"
     pet_cache.mkdir(parents=True, exist_ok=True)
     headers = {"User-Agent": "ShortflowStudio/1.0 (https://anryxff111-dev.github.io/shortflow/)"}
@@ -507,25 +554,27 @@ async def _fetch_free_pet_videos(
             mp4s = [f"https://random.dog/{f}" for f in r.json() if str(f).lower().endswith(".mp4")]
             rng = random.Random(seed)
             rng.shuffle(mp4s)
-            candidate_urls.extend(mp4s[:30])
+            candidate_urls.extend(mp4s[:36])
     except Exception as exc:
         logger.debug("random.dog list fetch failed: %s", exc)
 
-    # Interleave verified Wikimedia Commons cat/puppy clips so Shorts feature both cats and dogs
     wm_list = list(WIKIMEDIA_PET_CLIPS)
     random.Random(seed).shuffle(wm_list)
     merged: list[str] = []
     for i in range(max(len(candidate_urls), len(wm_list))):
-        if i < len(wm_list) and i % 2 == 0:
+        if i < len(wm_list):
             merged.append(wm_list[i])
         if i < len(candidate_urls):
             merged.append(candidate_urls[i])
 
-    ready_paths: list[Path] = []
+    portrait_or_square: list[Path] = []
+    wide_fallback: list[Path] = []
     seen_hashes: set[str] = set()
 
     for url in merged:
-        if len(ready_paths) >= count:
+        if len(portrait_or_square) >= count:
+            break
+        if len(portrait_or_square) + len(wide_fallback) >= count + 6:
             break
         key = hashlib.md5(url.encode()).hexdigest()[:12]
         if key in seen_hashes:
@@ -541,16 +590,20 @@ async def _fetch_free_pet_videos(
                 local_file.write_bytes(dl.content)
 
             w, h, dur = _probe_video_stream(local_file)
-            if max(w, h) >= 720 and dur >= 3.0:
+            if max(w, h) >= 700 and dur >= 3.0:
                 seen_hashes.add(key)
-                ready_paths.append(local_file)
+                if h >= w * 0.85:
+                    portrait_or_square.append(local_file)
+                else:
+                    wide_fallback.append(local_file)
             else:
                 local_file.unlink(missing_ok=True)
         except Exception:
             local_file.unlink(missing_ok=True)
             continue
 
-    return ready_paths
+    combined = portrait_or_square + wide_fallback
+    return combined[:count]
 
 
 async def _fetch_3d_ai_frame(
@@ -558,7 +611,6 @@ async def _fetch_3d_ai_frame(
     prompt: str,
     out_jpg: Path,
 ) -> Path | None:
-    """Try generating a 3D Pixar-style frame using OpenAI / Gemini / Pollinations (optional)."""
     oai_key = settings.effective_openai_key()
     if oai_key:
         try:
@@ -598,6 +650,7 @@ async def prepare_scene_clips(
     layout_mode: str = "standard",
     banner_top: str = "",
     banner_highlight: str = "",
+    banner_subhook: str = "",
 ) -> tuple[list[Path], str]:
     clips_dir = output_dir / "video_scenes"
     clips_dir.mkdir(parents=True, exist_ok=True)
@@ -613,7 +666,6 @@ async def prepare_scene_clips(
     stock_hits = 0
 
     async with httpx.AsyncClient(follow_redirects=True) as client:
-        # Pre-fetch distinct HD pet clips when in a pet niche without paid stock keys
         free_pet_pool: list[Path] = []
         if is_pet_niche and not (settings.effective_pexels_key() or settings.effective_pixabay_key()):
             free_pet_pool = await _fetch_free_pet_videos(
@@ -630,13 +682,14 @@ async def prepare_scene_clips(
                 active_rank = scene.rank if scene.rank is not None else max(1, len(scenes) - idx)
                 overlay_png = render_ranking_overlay_png(
                     overlay_path=clips_dir / f"overlay_{scene.scene_number:02d}.png",
-                    banner_top=banner_top or "RANKING FUNNIEST",
+                    banner_top=banner_top or "Ranking BEST",
                     banner_highlight=banner_highlight or "PET MOMENTS",
                     all_scenes=scenes,
                     active_rank=active_rank,
+                    banner_subhook=banner_subhook or "(Don't miss the last one!)",
+                    reaction_pop=scene.visual_caption,
                 )
 
-            # 1. Check for pre-staged 3D animation frame (for 3d_pet_stories)
             if niche == "3d_pet_stories":
                 staged_3d = clips_dir / f"scene_3d_{scene.scene_number:02d}.png"
                 ai_img = staged_3d if staged_3d.exists() else await _fetch_3d_ai_frame(
@@ -648,7 +701,6 @@ async def prepare_scene_clips(
                     clip_paths.append(out_clip)
                     continue
 
-            # 2. Pexels / Pixabay / Free HD Pet Video Pool
             source_mp4: Path | None = None
             try:
                 source_mp4 = await _fetch_pexels_clip(client, scene.visual_query, cache_dir)
@@ -669,7 +721,6 @@ async def prepare_scene_clips(
                 except Exception as exc:
                     logger.warning("Clip compose failed (%s); falling back", exc)
 
-            # 3. Last-resort editorial motion backdrop (with ranking overlay if ranking)
             backdrop_img = clips_dir / f"bg_{scene.scene_number:02d}.jpg"
             _render_editorial_backdrop(backdrop_img, scene, niche=niche, topic=topic)
             _animate_image_to_clip(backdrop_img, out_clip, duration=dur, scene_number=scene.scene_number, overlay_png=overlay_png)

@@ -37,34 +37,44 @@ NICHE_SUBREDDITS: dict[str, list[str]] = {
 EVERGREEN_TOPIC_BANK: dict[str, list[tuple[str, str, list[str]]]] = {
     "pet_ranking": [
         (
-            "Ranking Top 5 Funniest Dog Moments Caught on Camera",
-            "Countdown of the five funniest dogs caught red-handed doing zoomies, dramatic flops, and goofy reactions.",
-            ["funny golden retriever", "playful puppy", "happy dog running", "cute dog face", "excited puppy"],
+            "Ranking Best Polite Pet Moments",
+            "Countdown of the five most polite cats and puppies asking nicely, shaking paws, and stealing hearts.",
+            ["polite cat", "cute kitten", "puppy paw", "gentle dog", "happy cat"],
         ),
         (
-            "Ranking Top 5 Cutest Puppies With Zero Personal Space",
-            "From tiny fearless pups greeting giants to sleepy puppies crashing mid-play, here are five irresistibly cute pets.",
-            ["tiny cute puppy", "golden retriever puppy", "sleepy puppy", "puppy playing", "happy dog"],
+            "Ranking Cutest Pets Demanding Cuddles",
+            "Five needy kittens and puppies refusing to let go until they get maximum cuddles.",
+            ["cuddle kitten", "cute puppy", "cat cuddle", "fluffy dog", "sleepy kitten"],
         ),
         (
-            "Ranking Top 5 Smartest Pets Outsmarting Their Owners",
-            "Five ridiculously clever pets using sneaky tricks, puppy eyes, and chaotic energy to get extra treats.",
-            ["smart dog trick", "clever puppy", "dog looking guilty", "playful dog", "happy puppy"],
+            "Ranking Angry But Cute Pets",
+            "Five tiny cats and puppies trying to look terrifying while being 100% adorable.",
+            ["angry cute cat", "feisty puppy", "tiny kitten", "dramatic dog", "grumpy cat"],
         ),
         (
-            "Ranking Top 5 Chaotic Pets Acting Like Little Humans",
-            "Counting down the funniest dramatic side-eyes, dramatic sighs, and human-like pet reactions of the week.",
-            ["dramatic dog", "funny puppy", "dog sitting couch", "excited dog", "cute kitten"],
+            "Ranking Funniest Pet Falls & Fails Moments",
+            "Five hilarious clumsy cat jumps, puppy slips, and cartoon-style pet fails caught on camera.",
+            ["funny cat fall", "clumsy puppy", "cat jump", "playful dog", "silly kitten"],
         ),
         (
-            "Ranking Top 5 Goodest Boys Who Deserve Infinite Treats",
-            "Five pure-hearted, goofy, and loyal dog moments guaranteed to brighten your entire day.",
-            ["loyal dog", "happy golden retriever", "puppy wagging tail", "cute dog", "playful dog"],
+            "Ranking Best Pet Zoomies & Soccer Moments",
+            "Five athletic cats and dogs pulling off insane saves, chaotic zoomies, and Olympic jumps.",
+            ["cat playing ball", "dog running fast", "playful kitten", "puppy chasing ball", "happy dog"],
         ),
         (
-            "Ranking Top 5 Tiny Pets With Main Character Energy",
-            "Tiny puppies and kittens acting ten times bigger than their size in hilarious everyday moments.",
-            ["small puppy", "tiny dog", "playful kitten", "feisty puppy", "cute puppy"],
+            "Ranking Smartest Copycat Pet Moments",
+            "Five clever cats and dogs copying humans and outsmarting everyone in the house.",
+            ["smart cat", "clever dog", "puppy trick", "kitten watching", "golden retriever"],
+        ),
+        (
+            "Ranking Sleepiest Puppies Falling Asleep Anywhere",
+            "Five exhausted puppies and kittens passing out mid-play in hilarious positions.",
+            ["sleepy puppy", "sleeping kitten", "tired dog", "cute puppy nap", "cozy cat"],
+        ),
+        (
+            "Ranking Tiny Pets Acting Like Big Bosses",
+            "Five tiny puppies and kittens thinking they are ten times bigger than everyone else.",
+            ["tiny puppy", "feisty kitten", "small dog", "playful cat", "brave puppy"],
         ),
     ],
     "3d_pet_stories": [
@@ -400,18 +410,20 @@ def _score_for_niche(candidate: TopicCandidate, niche: str) -> float:
 
 
 async def discover_topics(
-    niche: str = "tech_ai",
+    niche: str = "pet_ranking",
     recent_topics: Iterable[str] = (),
     limit: int = 8,
 ) -> list[TopicCandidate]:
     recent_list = list(recent_topics)
     candidates: list[TopicCandidate] = []
+    is_pet_niche = niche in ("pet_ranking", "3d_pet_stories")
 
     async with httpx.AsyncClient(follow_redirects=True) as client:
         fetchers = [
             fetch_reddit_trends(client, niche),
-            fetch_google_trends(client),
         ]
+        if not is_pet_niche:
+            fetchers.append(fetch_google_trends(client))
         if niche in ("tech_ai", "finance_business", "science_space"):
             fetchers.append(fetch_hacker_news(client))
         if niche in ("history_mysteries", "science_space", "psychology_facts"):
@@ -423,14 +435,22 @@ async def discover_topics(
             except Exception as exc:
                 logger.debug("Trend source skipped (%s)", exc)
 
-    # Always append evergreen curated bank for reliability & guaranteed niche fit
-    for title, summary, kws in EVERGREEN_TOPIC_BANK.get(niche, EVERGREEN_TOPIC_BANK["tech_ai"]):
+    # For pet niches, keep external candidates only if they clearly relate to pets/animals
+    if is_pet_niche:
+        pet_words = {"cat", "cats", "kitten", "kittens", "dog", "dogs", "puppy", "puppies", "pet", "pets", "kitty", "pup", "pupper", "doggo"}
+        candidates = [
+            c for c in candidates
+            if (_normalize(c.title + " " + c.summary) & pet_words)
+        ]
+
+    # Always append curated niche bank for guaranteed niche fit & reliability
+    for title, summary, kws in EVERGREEN_TOPIC_BANK.get(niche, EVERGREEN_TOPIC_BANK["pet_ranking"]):
         candidates.append(
             TopicCandidate(
                 title=title,
                 summary=summary,
                 source="curated_niche_bank",
-                score=1.05,
+                score=1.35 if is_pet_niche else 1.05,
                 keywords=kws,
             )
         )

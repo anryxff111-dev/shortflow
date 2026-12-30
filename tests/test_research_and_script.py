@@ -45,3 +45,10 @@ def test_generate_pet_ranking_script_countdown():
     assert [s.rank for s in script.scenes] == [5, 4, 3, 2, 1]
     assert script.banner_top and script.banner_highlight
     assert all(s.rank_label for s in script.scenes)
+
+    pet_topics = asyncio.run(discover_topics(niche="pet_ranking", limit=5))
+    assert pet_topics
+    assert any(
+        any(w in t.title.lower() for w in ("pet", "cat", "dog", "puppy", "kitten"))
+        for t in pet_topics
+    )

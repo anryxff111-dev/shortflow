@@ -105,7 +105,7 @@ async def run_end_to_end_job(
         # Stage 3: Voiceover & Dynamic Captions
         database.update_job(job_id, stage="voiceover", progress=50)
         _log(database, job_id, "voiceover", f"Synthesizing voiceover ({chosen_voice}) + word timestamps...")
-        voice_rate = "+10%" if script.layout_mode == "ranking" else "+5%"
+        voice_rate = "+12%" if script.layout_mode == "ranking" else "+5%"
         vo = await generate_voiceover(
             scenes=script.scenes,
             output_dir=output_dir,
@@ -129,7 +129,7 @@ async def run_end_to_end_job(
 
         # Stage 4: Visuals & B-Roll Preparation
         database.update_job(job_id, stage="media", progress=70)
-        _log(database, job_id, "media", "Preparing 9:16 vertical clips, blur backdrops, and overlays...")
+        _log(database, job_id, "media", "Preparing 9:16 vertical clips, viral ranking overlays, and reaction pops...")
         durations = [seg.duration for seg in vo.scene_segments]
         scene_clips, media_source = await prepare_scene_clips(
             scenes=script.scenes,
@@ -140,6 +140,7 @@ async def run_end_to_end_job(
             layout_mode=script.layout_mode,
             banner_top=script.banner_top,
             banner_highlight=script.banner_highlight,
+            banner_subhook=script.banner_subhook,
         )
         _log(database, job_id, "media", f"Prepared {len(scene_clips)} vertical clips ({media_source}).")
 

@@ -189,7 +189,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Liberation Sans,70,&H00FFFFFF,&H0015CCFA,&H000A0C10,&H96000000,-1,0,0,0,100,100,1.2,0,1,6.0,2.5,2,65,65,240,1
+Style: Default,Liberation Sans,60,&H00FFFFFF,&H0015CCFA,&H000A0C10,&H96000000,-1,0,0,0,100,100,1.1,0,1,5.5,2.0,2,65,65,195,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
