@@ -105,11 +105,13 @@ async def run_end_to_end_job(
         # Stage 3: Voiceover & Dynamic Captions
         database.update_job(job_id, stage="voiceover", progress=50)
         _log(database, job_id, "voiceover", f"Synthesizing voiceover ({chosen_voice}) + word timestamps...")
+        voice_rate = "+10%" if script.layout_mode == "ranking" else "+5%"
         vo = await generate_voiceover(
             scenes=script.scenes,
             output_dir=output_dir,
             voice=chosen_voice,
             caption_style=caption_style,
+            rate=voice_rate,
         )
         database.update_job(
             job_id,
@@ -127,7 +129,7 @@ async def run_end_to_end_job(
 
         # Stage 4: Visuals & B-Roll Preparation
         database.update_job(job_id, stage="media", progress=70)
-        _log(database, job_id, "media", "Preparing 9:16 vertical scene clips and motion graphics...")
+        _log(database, job_id, "media", "Preparing 9:16 vertical clips, blur backdrops, and overlays...")
         durations = [seg.duration for seg in vo.scene_segments]
         scene_clips, media_source = await prepare_scene_clips(
             scenes=script.scenes,
@@ -135,19 +137,27 @@ async def run_end_to_end_job(
             output_dir=output_dir,
             niche=chosen_niche,
             topic=script.topic,
+            layout_mode=script.layout_mode,
+            banner_top=script.banner_top,
+            banner_highlight=script.banner_highlight,
         )
         _log(database, job_id, "media", f"Prepared {len(scene_clips)} vertical clips ({media_source}).")
 
         # Stage 5: FFmpeg Video Assembly
         database.update_job(job_id, stage="editing", progress=80)
-        _log(database, job_id, "editing", "Assembling 1080x1920 MP4 with burned-in dynamic captions...")
+        _log(database, job_id, "editing", "Assembling 1080x1920 MP4 with BGM, SFX, and dynamic captions...")
         final_mp4 = output_dir / "short.mp4"
+        scene_starts = [seg.start for seg in vo.scene_segments]
         await asyncio.to_thread(
             assemble_short_video,
             scene_clips,
             vo.audio_path,
             vo.ass_path,
             final_mp4,
+            None,
+            scene_starts,
+            True,
+            script.layout_mode == "ranking",
         )
         probe_info = inspect_video(final_mp4)
         actual_dur = float(probe_info.get("format", {}).get("duration", vo.total_duration))

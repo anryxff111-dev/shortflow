@@ -30,3 +30,18 @@ def test_generate_short_script_constraints():
     assert len(script.scenes) >= 4
     assert sum(len(t) for t in script.tags) <= 500
     assert script.thumbnail_headline
+
+
+def test_generate_pet_ranking_script_countdown():
+    cand = TopicCandidate(
+        title="Ranking Top 5 Funniest Dog Moments Caught on Camera",
+        summary="Countdown of the five funniest dogs doing zoomies and goofy reactions.",
+        source="unit_test",
+        keywords=["funny dog", "cute puppy", "happy dog", "playful puppy", "golden retriever"],
+    )
+    script = asyncio.run(generate_short_script(cand, niche="pet_ranking", target_duration_sec=35))
+    assert script.layout_mode == "ranking"
+    assert len(script.scenes) == 5
+    assert [s.rank for s in script.scenes] == [5, 4, 3, 2, 1]
+    assert script.banner_top and script.banner_highlight
+    assert all(s.rank_label for s in script.scenes)

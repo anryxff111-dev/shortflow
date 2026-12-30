@@ -25,6 +25,8 @@ class TopicCandidate:
 
 
 NICHE_SUBREDDITS: dict[str, list[str]] = {
+    "pet_ranking": ["aww", "AnimalsBeingDerps", "rarepuppers"],
+    "3d_pet_stories": ["aww", "Eyebleach", "ImaginaryAww"],
     "tech_ai": ["technology", "artificial", "Futurology"],
     "science_space": ["space", "science", "EverythingScience"],
     "psychology_facts": ["psychology", "todayilearned", "neuroscience"],
@@ -33,6 +35,55 @@ NICHE_SUBREDDITS: dict[str, list[str]] = {
 }
 
 EVERGREEN_TOPIC_BANK: dict[str, list[tuple[str, str, list[str]]]] = {
+    "pet_ranking": [
+        (
+            "Ranking Top 5 Funniest Dog Moments Caught on Camera",
+            "Countdown of the five funniest dogs caught red-handed doing zoomies, dramatic flops, and goofy reactions.",
+            ["funny golden retriever", "playful puppy", "happy dog running", "cute dog face", "excited puppy"],
+        ),
+        (
+            "Ranking Top 5 Cutest Puppies With Zero Personal Space",
+            "From tiny fearless pups greeting giants to sleepy puppies crashing mid-play, here are five irresistibly cute pets.",
+            ["tiny cute puppy", "golden retriever puppy", "sleepy puppy", "puppy playing", "happy dog"],
+        ),
+        (
+            "Ranking Top 5 Smartest Pets Outsmarting Their Owners",
+            "Five ridiculously clever pets using sneaky tricks, puppy eyes, and chaotic energy to get extra treats.",
+            ["smart dog trick", "clever puppy", "dog looking guilty", "playful dog", "happy puppy"],
+        ),
+        (
+            "Ranking Top 5 Chaotic Pets Acting Like Little Humans",
+            "Counting down the funniest dramatic side-eyes, dramatic sighs, and human-like pet reactions of the week.",
+            ["dramatic dog", "funny puppy", "dog sitting couch", "excited dog", "cute kitten"],
+        ),
+        (
+            "Ranking Top 5 Goodest Boys Who Deserve Infinite Treats",
+            "Five pure-hearted, goofy, and loyal dog moments guaranteed to brighten your entire day.",
+            ["loyal dog", "happy golden retriever", "puppy wagging tail", "cute dog", "playful dog"],
+        ),
+        (
+            "Ranking Top 5 Tiny Pets With Main Character Energy",
+            "Tiny puppies and kittens acting ten times bigger than their size in hilarious everyday moments.",
+            ["small puppy", "tiny dog", "playful kitten", "feisty puppy", "cute puppy"],
+        ),
+    ],
+    "3d_pet_stories": [
+        (
+            "Ranking Top 5 Adorable 3D Animated Pet Adventures",
+            "Five Pixar-style 3D animated cute puppies and kittens on heartwarming little adventures.",
+            ["3d cute golden retriever puppy", "3d animated fluffy kitten", "3d puppy wearing sunglasses", "3d corgi puppy jumping", "3d sleepy puppy"],
+        ),
+        (
+            "Ranking Top 5 Funniest 3D Pets Trying Human Jobs",
+            "Imagine cute 3D animated dogs and cats working as chefs, pilots, and detectives.",
+            ["3d animated dog chef", "3d animated cat detective", "3d puppy pilot", "3d dog astronaut", "3d kitten DJ"],
+        ),
+        (
+            "Ranking Top 5 Coziest 3D Pet Bedtime Moments",
+            "Heartwarming 3D animated puppies and kittens curling up in magical cozy rooms.",
+            ["3d puppy sleeping blanket", "3d kitten moonlit window", "3d puppy fireplace", "3d bunny cozy bed", "3d puppy dreaming"],
+        ),
+    ],
     "tech_ai": [
         (
             "Why Photonic Chips Could Make Silicon Look Slow",

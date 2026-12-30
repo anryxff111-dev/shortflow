@@ -20,6 +20,8 @@ class SceneCue(BaseModel):
     visual_query: str
     visual_caption: str
     mood: str = "intriguing"
+    rank: int | None = None
+    rank_label: str = ""
 
 
 class ShortScript(BaseModel):
@@ -33,6 +35,9 @@ class ShortScript(BaseModel):
     full_narration: str
     scenes: list[SceneCue]
     provider_used: str = "smart_template"
+    layout_mode: str = "standard"
+    banner_top: str = ""
+    banner_highlight: str = ""
 
 
 def _clean_json_text(raw: str) -> str:
@@ -44,7 +49,7 @@ def _clean_json_text(raw: str) -> str:
 
 
 def _sanitize_seo(script: ShortScript, niche: str) -> ShortScript:
-    preset = NICHE_PRESETS.get(niche, NICHE_PRESETS["tech_ai"])
+    preset = NICHE_PRESETS.get(niche, NICHE_PRESETS["pet_ranking"])
     default_hashtags = preset.get("hashtags", ["#Shorts"])
     hashtags = [h if h.startswith("#") else f"#{h}" for h in (script.hashtags or default_hashtags)]
     if "#Shorts" not in hashtags and "#shorts" not in [h.lower() for h in hashtags]:
@@ -62,7 +67,6 @@ def _sanitize_seo(script: ShortScript, niche: str) -> ShortScript:
     if tag_line not in desc:
         desc = f"{desc}\n\n{tag_line}"
 
-    # YouTube limits total tag length to ~500 chars
     clean_tags: list[str] = []
     seen: set[str] = set()
     total_len = 0
@@ -85,9 +89,48 @@ def _sanitize_seo(script: ShortScript, niche: str) -> ShortScript:
 
 
 def _build_prompt(candidate: TopicCandidate, niche: str, target_duration_sec: int, custom_notes: str) -> str:
-    preset = NICHE_PRESETS.get(niche, NICHE_PRESETS["tech_ai"])
-    word_budget = max(65, min(145, int(target_duration_sec * 2.5)))
+    preset = NICHE_PRESETS.get(niche, NICHE_PRESETS["pet_ranking"])
+    layout_mode = preset.get("layout_mode", "standard")
     notes_block = f"\nExtra creator instructions: {custom_notes.strip()}" if custom_notes.strip() else ""
+
+    if layout_mode == "ranking":
+        return f"""You are a viral YouTube Shorts creator making fast-paced, funny, heartwarming 5-to-1 PET RANKING Shorts for a global English audience.
+
+Niche: {preset['name']} ({preset['description']})
+Topic: {candidate.title}
+Context: {candidate.summary}{notes_block}
+
+Write a punchy ~32-40 second countdown ranking script with EXACTLY 5 scenes ordered from Rank 5 down to Rank 1 (#5 -> #4 -> #3 -> #2 -> #1).
+
+Rules:
+1. Keep each scene narration snappy (10 to 15 spoken words), starting naturally with the rank: "Number 5...", "Number 4...", "Number 3...", "Number 2...", "And number 1..."
+2. Make it playful, warm, funny, and high-energy. End #1 with a fast engagement hook like "Which rank was your favorite? Subscribe!"
+3. Provide `banner_top` (2-3 words, e.g. "RANKING FUNNIEST") and `banner_highlight` (2-3 words, e.g. "PET MOMENTS").
+4. Each scene MUST include `rank` (5 down to 1), `rank_label` (2-3 uppercase words for the left leaderboard like "TINY BOSS" or "TURBO DIGGER"), and `visual_query` (concrete pet B-roll query like "golden retriever puppy" or "playful kitten").
+5. Output ONLY valid JSON:
+{{
+  "title": "Viral title under 70 chars",
+  "description": "2-sentence description asking viewers their favorite rank",
+  "tags": ["pet ranking", "funny dogs", "cute puppies", "shorts", ...],
+  "hashtags": ["#Shorts", "#Pets", "#DogShorts", "#CutePets"],
+  "thumbnail_headline": "TOP 5 PETS",
+  "banner_top": "RANKING FUNNIEST",
+  "banner_highlight": "PET MOMENTS",
+  "hook": "Opening line",
+  "scenes": [
+    {{
+      "scene_number": 1,
+      "rank": 5,
+      "rank_label": "SNEAKY THIEF",
+      "narration": "Number 5, ...",
+      "visual_query": "funny puppy",
+      "visual_caption": "#5 SNEAKY THIEF",
+      "mood": "hook"
+    }}
+  ]
+}}"""
+
+    word_budget = max(65, min(145, int(target_duration_sec * 2.5)))
     return f"""You are an elite YouTube Shorts writer & growth strategist targeting a global English-speaking audience.
 
 Niche: {preset['name']} ({preset['description']})
@@ -99,7 +142,7 @@ Write a viral, high-retention 9:16 YouTube Short script (~{target_duration_sec} 
 Rules:
 1. Scene 1 MUST be a punchy 2-3 second curiosity hook. Never say "Hey guys" or "Welcome back".
 2. Split into 5 to 6 crisp scenes. Each scene narration should be 14 to 24 spoken words.
-3. For each scene, provide a concrete stock-video search query (`visual_query`, 2-4 English keywords like "server room neon lights" or "astronaut floating space") and a 2-4 word `visual_caption` overlay header.
+3. For each scene, provide a concrete stock-video search query (`visual_query`, 2-4 English keywords) and a 2-4 word `visual_caption` overlay header.
 4. End with a sharp twist, takeaway, or thought-provoking loop back to the hook.
 5. Output ONLY valid JSON matching this schema:
 {{
@@ -128,7 +171,7 @@ async def _call_gemini(prompt: str) -> dict[str, Any]:
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
-            "temperature": 0.75,
+            "temperature": 0.8,
             "responseMimeType": "application/json",
         },
     }
@@ -147,7 +190,7 @@ async def _call_openai_compat(prompt: str) -> dict[str, Any]:
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     payload = {
         "model": settings.openai_model,
-        "temperature": 0.75,
+        "temperature": 0.8,
         "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": "You output strictly valid JSON for viral English YouTube Shorts."},
@@ -162,8 +205,92 @@ async def _call_openai_compat(prompt: str) -> dict[str, Any]:
     return json.loads(_clean_json_text(text))
 
 
+def _smart_ranking_fallback_script(candidate: TopicCandidate, niche: str) -> ShortScript:
+    preset = NICHE_PRESETS.get(niche, NICHE_PRESETS["pet_ranking"])
+    title_clean = re.sub(r"\s+", " ", candidate.title).strip().rstrip(".")
+    lower_t = title_clean.lower()
+
+    if "smartest" in lower_t:
+        banner_top, banner_hi = "RANKING THE", "SMARTEST PETS"
+        entries = [
+            (5, "DOOR OPENER", "Number 5, this clever pup figured out the door handle faster than almost any toddler in the house.", "clever dog", "intriguing"),
+            (4, "SNACK STRATEGIST", "Number 4, acting completely innocent until the exact millisecond that snack hits the floor.", "dog looking treats", "intriguing"),
+            (3, "EYE CONTACT PRO", "Number 3, weaponizing maximum puppy-dog eyes to dodge getting in trouble every single time.", "cute puppy eyes", "tension"),
+            (2, "ESCAPE ARTIST", "Number 2, no baby gate or backyard fence can contain this furry little mastermind for long.", "playful puppy", "reveal"),
+            (1, "MASTERMIND BOSS", "And number 1, completely outsmarting everyone in the room without breaking a sweat. Which rank won? Subscribe!", "smart golden retriever", "outro"),
+        ]
+    elif "3d" in niche or "3d" in lower_t:
+        banner_top, banner_hi = "RANKING CUTEST", "3D PET MOMENTS"
+        entries = [
+            (5, "COZY NAPPER", "Number 5, this tiny animated pup instantly turns any fluffy pillow into a five-star luxury bed.", "3d cute puppy sleeping", "hook"),
+            (4, "SUNGLASSES COOL", "Number 4, strolling into the living room with unstoppable main-character confidence.", "3d puppy sunglasses", "intriguing"),
+            (3, "SNACK PATROL", "Number 3, locked straight onto the kitchen counter with pure cartoon determination.", "3d fluffy kitten", "tension"),
+            (2, "TURBO BOUNCE", "Number 2, non-stop cartoon zoomies bouncing across every cushion in sight.", "3d corgi jumping", "reveal"),
+            (1, "HEART MELTER", "And number 1, the sweetest 3D puppy smile guaranteed to brighten your day. Subscribe for more!", "3d golden retriever smiling", "outro"),
+        ]
+    elif "tiny" in lower_t or "cutest" in lower_t:
+        banner_top, banner_hi = "RANKING CUTEST", "PUPPY MOMENTS"
+        entries = [
+            (5, "TINY EXPLORER", "Number 5, tiny little paws, massive curiosity, and zero fear of anything in the yard.", "tiny cute puppy", "hook"),
+            (4, "SLEEPYHEAD", "Number 4, falling fast asleep mid-adventure like his battery instantly hit zero percent.", "sleepy puppy", "intriguing"),
+            (3, "ZERO FEAR", "Number 3, walking right up to animals ten times bigger like they are lifelong best friends.", "puppy greeting", "tension"),
+            (2, "ZOOMIE MODE", "Number 2, spinning around at full turbo speed for absolutely no reason whatsoever.", "happy dog running", "reveal"),
+            (1, "PURE CUTENESS", "And number 1, maximum adorable energy packed into one tiny floof. Pick your favorite below!", "cute golden retriever puppy", "outro"),
+        ]
+    else:
+        banner_top, banner_hi = "RANKING FUNNIEST", "PET MOMENTS"
+        entries = [
+            (5, "TINY FEARLESS", "Number 5, this fearless little puppy ran straight into action like he owns the whole backyard.", "tiny puppy friend", "hook"),
+            (4, "TURBO DIGGER", "Number 4, digging at full speed like there is buried treasure ten feet under the grass.", "dog digging dirt", "intriguing"),
+            (3, "ZERO CHILL", "Number 3, full chaotic zoomies activated the very second nobody was watching him.", "excited dog running", "tension"),
+            (2, "DRAMATIC FLOOF", "Number 2, pure dramatic energy demanding attention and belly rubs right this second.", "fluffy dog funny", "reveal"),
+            (1, "PURE CHAOS", "And number 1, unstoppable goofy chaos stealing the tiny bed and the entire show. Which won? Subscribe!", "funny golden retriever", "outro"),
+        ]
+
+    kw_pool = [k for k in (candidate.keywords or []) if len(k.strip()) >= 3]
+    scenes: list[SceneCue] = []
+    for idx, (rank, label, narration, default_q, mood) in enumerate(entries):
+        query = kw_pool[idx] if idx < len(kw_pool) else default_q
+        scenes.append(
+            SceneCue(
+                scene_number=idx + 1,
+                rank=rank,
+                rank_label=label,
+                narration=narration,
+                visual_query=query,
+                visual_caption=f"#{rank} {label}",
+                mood=mood,
+            )
+        )
+
+    words = [w for w in re.findall(r"[A-Za-z0-9']+", title_clean) if len(w) > 2]
+    script = ShortScript(
+        topic=candidate.title,
+        title=title_clean[:78],
+        description=(
+            f"{title_clean} — Watch till #1!\n\n"
+            f"{candidate.summary}\n\n"
+            "Which rank was your favorite (#5 to #1)? Comment below and subscribe for daily Pet Rankings!"
+        ),
+        tags=[w.lower() for w in words[:6]] + ["pet ranking", "funny dogs", "cute puppies", "animal shorts", "ranking shorts"],
+        hashtags=list(preset.get("hashtags", ["#Shorts", "#Pets"])),
+        thumbnail_headline=f"TOP 5 {banner_hi}"[:24],
+        hook=scenes[0].narration,
+        full_narration=" ".join(s.narration for s in scenes),
+        scenes=scenes,
+        provider_used="smart_template",
+        layout_mode="ranking",
+        banner_top=banner_top,
+        banner_highlight=banner_hi,
+    )
+    return _sanitize_seo(script, niche)
+
+
 def _smart_fallback_script(candidate: TopicCandidate, niche: str) -> ShortScript:
-    preset = NICHE_PRESETS.get(niche, NICHE_PRESETS["tech_ai"])
+    preset = NICHE_PRESETS.get(niche, NICHE_PRESETS["pet_ranking"])
+    if preset.get("layout_mode") == "ranking":
+        return _smart_ranking_fallback_script(candidate, niche)
+
     title_clean = re.sub(r"\s+", " ", candidate.title).strip().rstrip(".")
     short_title = title_clean[:68].rstrip(" .,:")
     summary = re.sub(r"\s+", " ", candidate.summary).strip()
@@ -240,16 +367,19 @@ def _smart_fallback_script(candidate: TopicCandidate, niche: str) -> ShortScript
         full_narration=" ".join(s.narration for s in scenes),
         scenes=scenes,
         provider_used="smart_template",
+        layout_mode="standard",
     )
     return _sanitize_seo(script, niche)
 
 
 async def generate_short_script(
     candidate: TopicCandidate,
-    niche: str = "tech_ai",
-    target_duration_sec: int = 42,
+    niche: str = "pet_ranking",
+    target_duration_sec: int = 38,
     custom_notes: str = "",
 ) -> ShortScript:
+    preset = NICHE_PRESETS.get(niche, NICHE_PRESETS["pet_ranking"])
+    layout_mode = preset.get("layout_mode", "standard")
     provider = settings.llm_provider.lower().strip()
     has_gemini = bool(settings.effective_gemini_key())
     has_openai = bool(settings.effective_openai_key())
@@ -271,11 +401,14 @@ async def generate_short_script(
 
     if raw_dict and isinstance(raw_dict.get("scenes"), list) and raw_dict["scenes"]:
         try:
+            total_sc = len(raw_dict["scenes"])
             scenes = [
                 SceneCue(
                     scene_number=idx + 1,
+                    rank=int(item["rank"]) if item.get("rank") is not None else (total_sc - idx if layout_mode == "ranking" else None),
+                    rank_label=str(item.get("rank_label") or f"CLIP #{total_sc - idx}").strip().upper()[:22],
                     narration=str(item.get("narration", "")).strip(),
-                    visual_query=str(item.get("visual_query", "cinematic abstract")).strip(),
+                    visual_query=str(item.get("visual_query", "funny puppy")).strip(),
                     visual_caption=str(item.get("visual_caption", "")).strip().upper()[:28],
                     mood=str(item.get("mood", "engaging")).strip(),
                 )
@@ -289,11 +422,14 @@ async def generate_short_script(
                     description=str(raw_dict.get("description") or candidate.summary),
                     tags=[str(t) for t in raw_dict.get("tags", [])],
                     hashtags=[str(h) for h in raw_dict.get("hashtags", [])],
-                    thumbnail_headline=str(raw_dict.get("thumbnail_headline") or "MUST WATCH").upper()[:24],
+                    thumbnail_headline=str(raw_dict.get("thumbnail_headline") or "TOP 5 PETS").upper()[:24],
                     hook=str(raw_dict.get("hook") or scenes[0].narration),
                     full_narration=" ".join(s.narration for s in scenes),
                     scenes=scenes,
                     provider_used=used,
+                    layout_mode=layout_mode,
+                    banner_top=str(raw_dict.get("banner_top") or "RANKING FUNNIEST").upper()[:24],
+                    banner_highlight=str(raw_dict.get("banner_highlight") or "PET MOMENTS").upper()[:24],
                 )
                 return _sanitize_seo(script, niche)
         except Exception as exc:

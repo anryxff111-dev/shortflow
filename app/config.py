@@ -13,6 +13,28 @@ load_dotenv(BASE_DIR / ".env")
 
 
 NICHE_PRESETS: dict[str, dict[str, Any]] = {
+    "pet_ranking": {
+        "name": "Viral Pet Ranking Shorts (Top 5)",
+        "description": "High-retention 5-to-1 countdown ranking funniest & cutest dogs, puppies, and cats with live leaderboard overlay.",
+        "voice": "en-US-AndrewNeural",
+        "category_id": "15",  # Pets & Animals
+        "hashtags": ["#Shorts", "#Pets", "#DogShorts", "#CutePets", "#PetRanking"],
+        "visual_style": "viral ranking countdown with real HD pet clips",
+        "accent_hex": "#FACC15",
+        "layout_mode": "ranking",
+        "seed_keywords": ["funny dog", "cute puppy", "playful kitten", "golden retriever", "cat reaction"],
+    },
+    "3d_pet_stories": {
+        "name": "3D Animated Pet Stories & Rankings",
+        "description": "Pixar-style 3D animated cute animal moments and heartwarming mini-stories.",
+        "voice": "en-US-AvaNeural",
+        "category_id": "15",  # Pets & Animals
+        "hashtags": ["#Shorts", "#3DAnimation", "#CutePets", "#AnimatedShort", "#PetStories"],
+        "visual_style": "3d pixar style animated pet cinema",
+        "accent_hex": "#38BDF8",
+        "layout_mode": "ranking",
+        "seed_keywords": ["3d cute puppy", "3d animated kitten", "cartoon pet adventure", "3d golden retriever"],
+    },
     "tech_ai": {
         "name": "Tech & AI Breakthroughs",
         "description": "Fast-paced global updates on artificial intelligence, robotics, gadgets, and future tech.",
@@ -21,6 +43,7 @@ NICHE_PRESETS: dict[str, dict[str, Any]] = {
         "hashtags": ["#Shorts", "#AI", "#TechNews", "#FutureTech", "#Innovation"],
         "visual_style": "futuristic dark cyan and sleek hardware aesthetic",
         "accent_hex": "#22C55E",
+        "layout_mode": "standard",
         "seed_keywords": ["artificial intelligence", "quantum computing", "robotics", "semiconductor", "smartphone"],
     },
     "science_space": {
@@ -31,6 +54,7 @@ NICHE_PRESETS: dict[str, dict[str, Any]] = {
         "hashtags": ["#Shorts", "#SpaceFacts", "#Science", "#Cosmos", "#DidYouKnow"],
         "visual_style": "deep space cosmos nebula contrast",
         "accent_hex": "#38BDF8",
+        "layout_mode": "standard",
         "seed_keywords": ["james webb telescope", "black hole", "exoplanet", "deep ocean", "physics"],
     },
     "psychology_facts": {
@@ -41,6 +65,7 @@ NICHE_PRESETS: dict[str, dict[str, Any]] = {
         "hashtags": ["#Shorts", "#Psychology", "#Mindset", "#HumanBehavior", "#SelfImprovement"],
         "visual_style": "minimalist warm studio focus",
         "accent_hex": "#F59E0B",
+        "layout_mode": "standard",
         "seed_keywords": ["psychology trick", "cognitive bias", "memory hack", "habit loop", "focus"],
     },
     "history_mysteries": {
@@ -51,6 +76,7 @@ NICHE_PRESETS: dict[str, dict[str, Any]] = {
         "hashtags": ["#Shorts", "#HistoryFacts", "#UntoldHistory", "#Mystery", "#StoryTime"],
         "visual_style": "cinematic archival amber and slate",
         "accent_hex": "#EF4444",
+        "layout_mode": "standard",
         "seed_keywords": ["ancient civilization", "lost invention", "archaeology discovery", "historical mystery"],
     },
     "finance_business": {
@@ -61,17 +87,18 @@ NICHE_PRESETS: dict[str, dict[str, Any]] = {
         "hashtags": ["#Shorts", "#Business", "#Finance", "#Economics", "#Startups"],
         "visual_style": "clean editorial financial slate",
         "accent_hex": "#10B981",
+        "layout_mode": "standard",
         "seed_keywords": ["business strategy", "global market", "startup story", "economics", "supply chain"],
     },
 }
 
 VOICE_OPTIONS: list[dict[str, str]] = [
-    {"id": "en-US-AndrewNeural", "label": "Andrew (US Male - Warm & Crisp)"},
+    {"id": "en-US-AndrewNeural", "label": "Andrew (US Male - Energetic & Crisp)"},
     {"id": "en-US-BrianNeural", "label": "Brian (US Male - Documentary Deep)"},
-    {"id": "en-US-AvaNeural", "label": "Ava (US Female - Expressive & Clear)"},
+    {"id": "en-US-AvaNeural", "label": "Ava (US Female - Expressive & Lively)"},
     {"id": "en-US-EmmaNeural", "label": "Emma (US Female - Modern & Engaging)"},
     {"id": "en-GB-RyanNeural", "label": "Ryan (UK Male - Storytelling)"},
-    {"id": "en-AU-WilliamNeural", "label": "William (AU Male - Energetic)"},
+    {"id": "en-AU-WilliamNeural", "label": "William (AU Male - Upbeat)"},
 ]
 
 
@@ -95,8 +122,8 @@ class Settings(BaseSettings):
     youtube_client_secrets_file: Path = Field(default=BASE_DIR / "data" / "client_secret.json")
     youtube_token_file: Path = Field(default=BASE_DIR / "data" / "youtube_token.json")
 
-    channel_name: str = Field(default="Global Shorts Studio")
-    default_niche: str = Field(default="tech_ai")
+    channel_name: str = Field(default="Shortflow Pets Studio")
+    default_niche: str = Field(default="pet_ranking")
     default_voice: str = Field(default="en-US-AndrewNeural")
     default_privacy: str = Field(default="scheduled")
     schedule_enabled: bool = Field(default=False)

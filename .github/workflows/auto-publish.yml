@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       niche:
-        description: "Channel niche preset (tech_ai, science_space, psychology_facts, history_mysteries, finance_business)"
+        description: "Channel niche preset (pet_ranking, 3d_pet_stories, tech_ai, science_space, psychology_facts)"
         required: false
-        default: "tech_ai"
+        default: "pet_ranking"
       custom_topic:
         description: "Optional custom topic override"
         required: false
@@ -78,7 +78,7 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          INPUT_NICHE: ${{ github.event.inputs.niche || 'tech_ai' }}
+          INPUT_NICHE: ${{ github.event.inputs.niche || 'pet_ranking' }}
           INPUT_PRIVACY: ${{ github.event.inputs.privacy || 'public' }}
           INPUT_TOPIC: ${{ github.event.inputs.custom_topic }}
         run: |

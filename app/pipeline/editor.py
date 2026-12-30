@@ -4,9 +4,10 @@ import json
 import subprocess
 from pathlib import Path
 
+from app.pipeline.audio_fx import generate_rank_pop_sfx, generate_upbeat_bgm
+
 
 def _escape_filter_path(path: Path) -> str:
-    # Escape characters special to FFmpeg filtergraph arguments
     s = str(path.resolve())
     return s.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
 
@@ -34,6 +35,9 @@ def assemble_short_video(
     ass_path: Path,
     output_mp4: Path,
     bgm_path: Path | None = None,
+    scene_starts: list[float] | None = None,
+    include_bgm: bool = True,
+    include_rank_sfx: bool = False,
 ) -> Path:
     if not scene_clips:
         raise ValueError("No scene clips provided for assembly")
@@ -65,26 +69,53 @@ def assemble_short_video(
         check=True,
     )
 
+    info = inspect_video(raw_video)
+    video_dur = float(info.get("format", {}).get("duration", 35.0) or 35.0)
+
+    effective_bgm = bgm_path
+    if include_bgm and (effective_bgm is None or not effective_bgm.exists()):
+        effective_bgm = generate_upbeat_bgm(work_dir / "bgm_upbeat.wav", duration_sec=max(12.0, video_dur + 2.0))
+
+    sfx_wav: Path | None = None
+    if include_rank_sfx and scene_starts:
+        sfx_wav = generate_rank_pop_sfx(work_dir / "sfx_pop.wav")
+
     escaped_ass = _escape_filter_path(ass_path)
-    # Subtle top progress bar + burned-in ASS dynamic word captions
     vf = f"ass='{escaped_ass}'"
 
-    if bgm_path and bgm_path.exists():
+    inputs = ["-i", str(raw_video), "-i", str(voice_mp3)]
+    filter_parts: list[str] = []
+    mix_labels: list[str] = ["[voice]"]
+    filter_parts.append("[1:a]volume=1.05[voice]")
+
+    next_idx = 2
+    if effective_bgm and effective_bgm.exists():
+        inputs.extend(["-stream_loop", "-1", "-i", str(effective_bgm)])
+        filter_parts.append(f"[{next_idx}:a]volume=0.14[bgm]")
+        mix_labels.append("[bgm]")
+        next_idx += 1
+
+    if sfx_wav and sfx_wav.exists() and scene_starts:
+        for i, start_sec in enumerate(scene_starts[:6]):
+            delay_ms = max(0, int(round(start_sec * 1000)))
+            inputs.extend(["-i", str(sfx_wav)])
+            lbl = f"[sfx{i}]"
+            filter_parts.append(f"[{next_idx}:a]adelay={delay_ms}|{delay_ms},volume=0.38{lbl}")
+            mix_labels.append(lbl)
+            next_idx += 1
+
+    if len(mix_labels) > 1:
+        filter_parts.append(
+            f"{''.join(mix_labels)}amix=inputs={len(mix_labels)}:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9[aout]"
+        )
         cmd = [
             "ffmpeg",
             "-y",
             "-loglevel",
             "error",
-            "-i",
-            str(raw_video),
-            "-i",
-            str(voice_mp3),
-            "-stream_loop",
-            "-1",
-            "-i",
-            str(bgm_path),
+            *inputs,
             "-filter_complex",
-            "[2:a]volume=0.11[bgm];[1:a][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+            ";".join(filter_parts),
             "-map",
             "0:v:0",
             "-map",
@@ -143,6 +174,5 @@ def assemble_short_video(
         ]
 
     subprocess.run(cmd, check=True)
-    # Clean up intermediate stitched file
     raw_video.unlink(missing_ok=True)
     return output_mp4
