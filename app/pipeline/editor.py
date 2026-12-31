@@ -4,7 +4,13 @@ import json
 import subprocess
 from pathlib import Path
 
-from app.pipeline.audio_fx import generate_rank_pop_sfx, generate_upbeat_bgm
+from app.config import settings
+from app.pipeline.audio_fx import (
+    fetch_viral_bgm,
+    generate_boom_sfx,
+    generate_rank_pop_sfx,
+    generate_whoosh_sfx,
+)
 
 
 def _escape_filter_path(path: Path) -> str:
@@ -42,7 +48,7 @@ def assemble_short_video(
     if not scene_clips:
         raise ValueError("No scene clips provided for assembly")
 
-    work_dir = output_mp4.parent
+    work_dir = output_dir = output_mp4.parent
     concat_file = work_dir / "video_concat.txt"
     concat_file.write_text(
         "\n".join(f"file '{clip.resolve()}'" for clip in scene_clips) + "\n",
@@ -70,108 +76,103 @@ def assemble_short_video(
     )
 
     info = inspect_video(raw_video)
-    video_dur = float(info.get("format", {}).get("duration", 35.0) or 35.0)
+    video_dur = float(info.get("format", {}).get("duration", 22.0) or 22.0)
+    raw_has_audio = any(s.get("codec_type") == "audio" for s in info.get("streams", []))
 
     effective_bgm = bgm_path
     if include_bgm and (effective_bgm is None or not effective_bgm.exists()):
-        effective_bgm = generate_upbeat_bgm(work_dir / "bgm_upbeat.wav", duration_sec=max(12.0, video_dur + 2.0))
+        effective_bgm = fetch_viral_bgm(
+            cache_dir=settings.cache_dir,
+            out_wav=work_dir / "bgm_viral.wav",
+            seed=output_dir.name,
+            duration_sec=max(12.0, video_dur + 1.5),
+        )
 
-    sfx_wav: Path | None = None
+    whoosh_wav: Path | None = None
+    pop_wav: Path | None = None
+    boom_wav: Path | None = None
     if include_rank_sfx and scene_starts:
-        sfx_wav = generate_rank_pop_sfx(work_dir / "sfx_pop.wav")
+        whoosh_wav = generate_whoosh_sfx(work_dir / "sfx_whoosh.wav")
+        pop_wav = generate_rank_pop_sfx(work_dir / "sfx_pop.wav")
+        boom_wav = generate_boom_sfx(work_dir / "sfx_boom.wav")
 
     escaped_ass = _escape_filter_path(ass_path)
     vf = f"ass='{escaped_ass}'"
 
     inputs = ["-i", str(raw_video), "-i", str(voice_mp3)]
-    filter_parts: list[str] = []
+    filter_parts: list[str] = ["[1:a]volume=1.08[voice]"]
     mix_labels: list[str] = ["[voice]"]
-    filter_parts.append("[1:a]volume=1.05[voice]")
+
+    # Layer original clip audio (barks/meows) softly if present
+    if raw_has_audio:
+        filter_parts.append("[0:a]volume=0.38[clipaudio]")
+        mix_labels.append("[clipaudio]")
 
     next_idx = 2
     if effective_bgm and effective_bgm.exists():
         inputs.extend(["-stream_loop", "-1", "-i", str(effective_bgm)])
-        filter_parts.append(f"[{next_idx}:a]volume=0.14[bgm]")
+        filter_parts.append(f"[{next_idx}:a]volume=0.22[bgm]")
         mix_labels.append("[bgm]")
         next_idx += 1
 
-    if sfx_wav and sfx_wav.exists() and scene_starts:
+    if include_rank_sfx and scene_starts and whoosh_wav and pop_wav and boom_wav:
+        last_idx = len(scene_starts) - 1
         for i, start_sec in enumerate(scene_starts[:6]):
             delay_ms = max(0, int(round(start_sec * 1000)))
-            inputs.extend(["-i", str(sfx_wav)])
-            lbl = f"[sfx{i}]"
-            filter_parts.append(f"[{next_idx}:a]adelay={delay_ms}|{delay_ms},volume=0.38{lbl}")
-            mix_labels.append(lbl)
+            # Transition whoosh right on every clip entrance (except t=0)
+            if i > 0:
+                w_ms = max(0, delay_ms - 120)
+                inputs.extend(["-i", str(whoosh_wav)])
+                filter_parts.append(f"[{next_idx}:a]adelay={w_ms}|{w_ms},volume=0.45[w{i}]")
+                mix_labels.append(f"[w{i}]")
+                next_idx += 1
+
+            # Rank #1 gets the dramatic bass boom impact; #5-#2 get crisp bubble pop ding
+            if i == last_idx:
+                inputs.extend(["-i", str(boom_wav)])
+                filter_parts.append(f"[{next_idx}:a]adelay={delay_ms}|{delay_ms},volume=0.52[b{i}]")
+                mix_labels.append(f"[b{i}]")
+            else:
+                inputs.extend(["-i", str(pop_wav)])
+                filter_parts.append(f"[{next_idx}:a]adelay={delay_ms}|{delay_ms},volume=0.44[p{i}]")
+                mix_labels.append(f"[p{i}]")
             next_idx += 1
 
-    if len(mix_labels) > 1:
-        filter_parts.append(
-            f"{''.join(mix_labels)}amix=inputs={len(mix_labels)}:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9[aout]"
-        )
-        cmd = [
-            "ffmpeg",
-            "-y",
-            "-loglevel",
-            "error",
-            *inputs,
-            "-filter_complex",
-            ";".join(filter_parts),
-            "-map",
-            "0:v:0",
-            "-map",
-            "[aout]",
-            "-vf",
-            vf,
-            "-c:v",
-            "libx264",
-            "-preset",
-            "fast",
-            "-crf",
-            "20",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-movflags",
-            "+faststart",
-            "-shortest",
-            str(output_mp4),
-        ]
-    else:
-        cmd = [
-            "ffmpeg",
-            "-y",
-            "-loglevel",
-            "error",
-            "-i",
-            str(raw_video),
-            "-i",
-            str(voice_mp3),
-            "-map",
-            "0:v:0",
-            "-map",
-            "1:a:0",
-            "-vf",
-            vf,
-            "-c:v",
-            "libx264",
-            "-preset",
-            "fast",
-            "-crf",
-            "20",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-movflags",
-            "+faststart",
-            "-shortest",
-            str(output_mp4),
-        ]
+    filter_parts.append(
+        f"{''.join(mix_labels)}amix=inputs={len(mix_labels)}:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9[aout]"
+    )
+
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-loglevel",
+        "error",
+        *inputs,
+        "-filter_complex",
+        ";".join(filter_parts),
+        "-map",
+        "0:v:0",
+        "-map",
+        "[aout]",
+        "-vf",
+        vf,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "fast",
+        "-crf",
+        "18",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-movflags",
+        "+faststart",
+        "-shortest",
+        str(output_mp4),
+    ]
 
     subprocess.run(cmd, check=True)
     raw_video.unlink(missing_ok=True)
