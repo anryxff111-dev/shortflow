@@ -203,13 +203,21 @@ def _draw_stroked_text(
     )
 
 
+def _ascii_clean(text: str) -> str:
+    """Strip emojis/non-ASCII glyphs unsupported by Liberation Sans so zero broken boxes render."""
+    import re as _re
+
+    cleaned = _re.sub(r"[^\x20-\x7E]+", " ", str(text or ""))
+    return _re.sub(r"\s+", " ", cleaned).strip()
+
+
 def render_ranking_overlay_png(
     overlay_path: Path,
     banner_top: str,
     banner_highlight: str,
     all_scenes: list[SceneCue],
     active_rank: int,
-    banner_subhook: str = "(Don't miss the last one!)",
+    banner_subhook: str = "(#2 was ROBBED?!)",
     reaction_pop: str = "",
 ) -> Path:
     """Render authentic viral Ranking Shorts overlay matching AniRank/Niki Ranks/Epic Replay style."""
@@ -223,15 +231,20 @@ def render_ranking_overlay_png(
         sub_font = ImageFont.truetype(FONT_BOLD, 34)
         rank_num_font = ImageFont.truetype(FONT_BOLD_ITALIC, 58)
         rank_lbl_font = ImageFont.truetype(FONT_BOLD_ITALIC, 46)
-        pop_font = ImageFont.truetype(FONT_BOLD_ITALIC, 84)
+        pop_font = ImageFont.truetype(FONT_BOLD_ITALIC, 80)
         wm_font = ImageFont.truetype(FONT_BOLD, 28)
     except Exception:
         title_font = hi_font = sub_font = rank_num_font = rank_lbl_font = pop_font = wm_font = ImageFont.load_default()
 
-    # 1. Pure black top header band (0..235) fading smoothly into video (235..325)
+    # 1. Pure black top header band (0..235) fading smoothly into video (235..335)
     draw.rectangle([0, 0, width, 235], fill=(0, 0, 0, 255))
-    for y in range(235, 325):
-        alpha = int(255 * (1.0 - (y - 235) / 90.0))
+    for y in range(235, 335):
+        alpha = int(255 * (1.0 - (y - 235) / 100.0))
+        draw.line([(0, y), (width, y)], fill=(0, 0, 0, alpha))
+
+    # Subtle bottom gradient scrim behind captions (1580..1920) for crystal readability
+    for y in range(1580, height):
+        alpha = int(195 * ((y - 1580) / (height - 1580)))
         draw.line([(0, y), (width, y)], fill=(0, 0, 0, alpha))
 
     # Countdown progress bar at top edge (20% at #5 -> 100% at #1) to boost completion rate
@@ -240,12 +253,13 @@ def render_ranking_overlay_png(
     bar_color = (250, 204, 21, 255) if active_rank == 1 else (56, 189, 248, 255)
     draw.rectangle([0, 0, int(width * progress_frac), 9], fill=bar_color)
 
-    top_words = (banner_top or "Ranking BEST").strip().split()
+    top_clean = _ascii_clean(banner_top or "Ranking BEST") or "Ranking BEST"
+    top_words = top_clean.split()
     if len(top_words) >= 2:
         part_a = " ".join(top_words[:-1]) + " "
         part_b = top_words[-1]
     else:
-        part_a = (banner_top or "Ranking ")
+        part_a = top_clean + " "
         part_b = ""
 
     w_a = draw.textlength(part_a, font=title_font)
@@ -255,11 +269,11 @@ def render_ranking_overlay_png(
     if part_b:
         draw.text((start_x1 + int(w_a), 46), part_b, font=title_font, fill=(56, 189, 248, 255))
 
-    hi_text = (banner_highlight or "PET MOMENTS").strip().upper()
+    hi_text = (_ascii_clean(banner_highlight or "PET MOMENTS") or "PET MOMENTS").upper()
     w_hi = draw.textlength(hi_text, font=hi_font)
     draw.text((int((width - w_hi) // 2), 120), hi_text, font=hi_font, fill=(250, 204, 21, 255))
 
-    sub_text = (banner_subhook or "(#2 was ROBBED?!)").strip()
+    sub_text = _ascii_clean(banner_subhook or "(#2 was ROBBED?!)") or "(#2 was ROBBED?!)"
     w_sub = draw.textlength(sub_text, font=sub_font)
     draw.text((int((width - w_sub) // 2), 204), sub_text, font=sub_font, fill=(74, 222, 128, 255))
 
@@ -267,7 +281,7 @@ def render_ranking_overlay_png(
     rank_map: dict[int, str] = {}
     for sc in all_scenes:
         if sc.rank is not None:
-            rank_map[int(sc.rank)] = (sc.rank_label or "Moment").strip()
+            rank_map[int(sc.rank)] = (_ascii_clean(sc.rank_label or "Moment") or "Moment")
 
     num_colors = {
         1: (250, 204, 21, 255),   # Gold
@@ -308,11 +322,16 @@ def render_ranking_overlay_png(
             )
 
     # 3. Playful bottom-center reaction pop + subtle channel handle watermark
-    if reaction_pop.strip():
-        pop = reaction_pop.strip().upper()
+    wm_text = "@KibbleRanks"
+    w_wm = draw.textlength(wm_text, font=wm_font)
+    draw.text((int((width - w_wm) // 2), 1378), wm_text, font=wm_font, fill=(255, 255, 255, 135))
+
+    pop_clean = _ascii_clean(reaction_pop)
+    if pop_clean:
+        pop = pop_clean.upper()
         w_pop = draw.textlength(pop, font=pop_font)
         pop_x = int((width - w_pop) // 2)
-        pop_y = 1475
+        pop_y = 1438
         pop_fill = (250, 204, 21, 255) if active_rank == 1 else (249, 168, 212, 255)
         _draw_stroked_text(
             draw,
@@ -322,10 +341,6 @@ def render_ranking_overlay_png(
             fill=pop_fill,
             stroke_width=9,
         )
-
-    wm_text = "@KibbleRanks"
-    w_wm = draw.textlength(wm_text, font=wm_font)
-    draw.text((int((width - w_wm) // 2), 1418), wm_text, font=wm_font, fill=(255, 255, 255, 130))
 
     overlay_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(str(overlay_path), format="PNG")
@@ -474,10 +489,10 @@ def _compose_clip_with_blur_and_overlay(
         else:
             v_graph = (
                 f"[0:v]scale=1080:1685:force_original_aspect_ratio=increase,crop=1080:1685,"
-                f"boxblur=28:4,eq=brightness=-0.16:saturation=1.14,setsar=1,fps=30[bg];"
-                f"[0:v]scale=1080:1280:force_original_aspect_ratio=increase,crop=1080:1280,"
+                f"boxblur=32:5,eq=brightness=-0.42:saturation=0.85,setsar=1,fps=30[bg];"
+                f"[0:v]scale=1080:1460:force_original_aspect_ratio=increase,crop=1080:1460,"
                 f"eq=contrast=1.07:saturation=1.16,unsharp=5:5:0.75,setsar=1,fps=30[fg];"
-                f"[bg][fg]overlay=0:180,{punch_zoom}[stage];"
+                f"[bg][fg]overlay=0:105,{punch_zoom}[stage];"
                 f"color=c=black:s=1080x1920:r=30[blk];"
                 f"[blk][stage]overlay=0:235:shortest=1[comp];"
                 f"[comp][1:v]overlay=0:0:format=auto,format=yuv420p[vout]"
@@ -653,11 +668,17 @@ def _save_recent_clip_keys(pet_cache: Path, keys: list[str]) -> None:
         pass
 
 
+MIXKIT_BAD_TOKENS = {
+    "costume", "child", "children", "kids", "meditating", "homeless",
+    "sunset", "reading", "picnic", "stray", "newborn", "woman", "girl", "man", "owner",
+}
+
+
 async def _discover_mixkit_catalog(client: httpx.AsyncClient, pet_cache: Path) -> list[tuple[str, str]]:
-    """Return [(slug, mixkit_vid_id), ...] of verified pet clips on Mixkit, cached 24h."""
+    """Return [(slug, mixkit_vid_id), ...] of expressive pet clips on Mixkit, cached 24h."""
     import re as _re
 
-    catalog_file = pet_cache / "mixkit_catalog.json"
+    catalog_file = pet_cache / "mixkit_catalog_v2.json"
     try:
         if catalog_file.exists() and (time.time() - catalog_file.stat().st_mtime) < 86400:
             rows = json.loads(catalog_file.read_text(encoding="utf-8"))
@@ -675,7 +696,7 @@ async def _discover_mixkit_catalog(client: httpx.AsyncClient, pet_cache: Path) -
                 continue
             for slug, vid_id in _re.findall(r"/free-stock-video/([a-z0-9-]+-(\d+))/", r.text):
                 slug_words = set(slug.lower().split("-"))
-                if slug_words & PET_FILTER_WORDS:
+                if (slug_words & PET_FILTER_WORDS) and not (slug_words & MIXKIT_BAD_TOKENS):
                     found[vid_id] = slug
         except Exception:
             continue

@@ -56,18 +56,23 @@ def test_generate_pet_ranking_script_countdown():
 
 def test_sleepy_script_and_clip_keyword_matcher():
     import random
-    from app.pipeline.media import _score_candidate_match
+    from app.pipeline.media import _ascii_clean, _score_candidate_match
+    from app.pipeline.voiceover import _scene_clause_break_words
 
     cand = TopicCandidate(
-        title="Ranking Sleepiest Puppies Passing Out Anywhere 🐶💤",
+        title="Ranking Sleepiest Puppies & Kittens Passing Out",
         summary="Five exhausted puppies falling asleep mid-play.",
         source="unit_test",
         keywords=["sleeping puppies", "sleeping kitten", "dog resting grass", "little cats lying", "puppy sleeping"],
     )
     script = asyncio.run(generate_short_script(cand, niche="pet_ranking"))
-    assert "wait" in script.scenes[0].narration.lower()
+    assert "watch" in script.scenes[0].narration.lower() or "wait" in script.scenes[0].narration.lower()
     assert "sleep" in script.full_narration.lower()
     assert "turbo digger" not in script.full_narration.lower()
+
+    assert _ascii_clean("(#2 made me cry laughing 💀)") == "(#2 made me cry laughing )" or _ascii_clean("(#2 made me cry laughing 💀)") == "(#2 made me cry laughing)"
+    breaks = _scene_clause_break_words("Gravity staying undefeated! Rate 1 to 10!")
+    assert "undefeated" in breaks
 
     rng = random.Random(42)
     s_match = _score_candidate_match("group-of-puppies-sleeping-in-a-pile-48739", "sleeping puppies Nap Pile", "k1", [], set(), rng)

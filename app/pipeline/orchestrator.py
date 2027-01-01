@@ -105,7 +105,7 @@ async def run_end_to_end_job(
         # Stage 3: Voiceover & Dynamic Captions
         database.update_job(job_id, stage="voiceover", progress=50)
         _log(database, job_id, "voiceover", f"Synthesizing voiceover ({chosen_voice}) + word timestamps...")
-        voice_rate = "+17%" if script.layout_mode == "ranking" else "+5%"
+        voice_rate = "+20%" if script.layout_mode == "ranking" else "+5%"
         vo = await generate_voiceover(
             scenes=script.scenes,
             output_dir=output_dir,

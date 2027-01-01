@@ -23,6 +23,7 @@ class WordTiming:
     start: float
     end: float
     scene_number: int
+    clause_break: bool = False
 
 
 @dataclass
@@ -177,7 +178,7 @@ def build_ass_subtitles(
     word_timings: list[WordTiming],
     ass_path: Path,
     caption_style: str = "bold_pop",
-    words_per_group: int = 3,
+    words_per_group: int = 2,
 ) -> None:
     header = """[Script Info]
 Title: YouTube Shorts Auto Captions
@@ -189,7 +190,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Liberation Sans,60,&H00FFFFFF,&H0015CCFA,&H000A0C10,&H96000000,-1,0,0,0,100,100,1.1,0,1,5.5,2.0,2,65,65,195,1
+Style: Default,Liberation Sans,62,&H00FFFFFF,&H0015CCFA,&H000A0C10,&H96000000,-1,0,0,0,100,100,1.2,0,1,6.0,2.5,2,65,65,220,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -202,9 +203,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     groups: list[list[WordTiming]] = []
     current: list[WordTiming] = []
     for wt in word_timings:
+        pause_gap = (wt.start - current[-1].end) > 0.14 if current else False
         if current and (
             len(current) >= words_per_group
             or wt.scene_number != current[-1].scene_number
+            or current[-1].clause_break
+            or pause_gap
             or current[-1].text.endswith((".", "!", "?", ","))
         ):
             groups.append(current)
@@ -254,12 +258,27 @@ def build_srt_subtitles(word_timings: list[WordTiming], srt_path: Path, words_pe
     srt_path.write_text("\n".join(lines), encoding="utf-8")
 
 
+def _scene_clause_break_words(narration: str) -> set[str]:
+    """Return normalized words immediately followed by sentence/clause punctuation."""
+    import re as _re
+
+    breaks: set[str] = set()
+    for raw_tok in narration.split():
+        if raw_tok.endswith((".", "!", "?", ",", ";", ":", "—", "-")):
+            clean = _re.sub(r"[^a-z0-9']", "", raw_tok.lower())
+            if clean:
+                breaks.add(clean)
+    return breaks
+
+
 def _partition_words_to_scenes(
     scenes: list[SceneCue],
     events: list[dict],
     total_duration: float,
     audio_path: Path,
 ) -> tuple[list[SceneAudioSegment], list[WordTiming]]:
+    import re as _re
+
     # Map WordBoundary tokens sequentially across scenes using word counts per scene
     scene_word_counts = [max(1, len([w for w in s.narration.split() if w.strip()])) for s in scenes]
     total_expected = max(1, sum(scene_word_counts))
@@ -300,13 +319,17 @@ def _partition_words_to_scenes(
         if seg_end <= prev_end:
             seg_end = min(total_duration, prev_end + 0.6)
 
-        for ev in chunk:
+        break_words = _scene_clause_break_words(scene.narration)
+        for ev_i, ev in enumerate(chunk):
+            w_norm = _re.sub(r"[^a-z0-9']", "", str(ev["text"]).lower())
+            is_break = (ev_i == len(chunk) - 1) or (w_norm in break_words)
             word_timings.append(
                 WordTiming(
                     text=ev["text"],
                     start=float(ev["start"]),
                     end=float(ev["end"]),
                     scene_number=scene.scene_number,
+                    clause_break=is_break,
                 )
             )
 
