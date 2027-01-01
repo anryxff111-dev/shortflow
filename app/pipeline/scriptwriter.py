@@ -57,11 +57,11 @@ def _sanitize_seo(script: ShortScript, niche: str) -> ShortScript:
         hashtags.insert(0, "#Shorts")
     hashtags = hashtags[:6]
 
-    title = script.title.strip()
-    if "#shorts" not in title.lower() and len(title) <= 90:
+    title = re.sub(r"\s+", " ", script.title).strip()
+    if preset.get("layout_mode") != "ranking" and "#shorts" not in title.lower() and len(title) <= 85:
         title = f"{title} #Shorts"
-    if len(title) > 98:
-        title = title[:95].rstrip() + "..."
+    if len(title) > 95:
+        title = title[:92].rstrip() + "..."
 
     desc = script.description.strip()
     tag_line = " ".join(hashtags)
@@ -95,37 +95,39 @@ def _build_prompt(candidate: TopicCandidate, niche: str, target_duration_sec: in
     notes_block = f"\nExtra creator instructions: {custom_notes.strip()}" if custom_notes.strip() else ""
 
     if layout_mode == "ranking":
-        return f"""You are a viral YouTube Shorts editor like AniRank / Niki Ranks / AuraShorts making fast-paced 5-to-1 PET RANKING Shorts.
+        return f"""You are a viral YouTube Shorts editor like AniRank / Niki Ranks / AuraShorts making ultra-retentive 5-to-1 PET RANKING Shorts engineered to break 100K+ views.
 
 Niche: {preset['name']} ({preset['description']})
 Topic: {candidate.title}
 Context: {candidate.summary}{notes_block}
 
-Write a super snappy ~20-25 second countdown ranking script with EXACTLY 5 scenes ordered from Rank 5 down to Rank 1 (#5 -> #4 -> #3 -> #2 -> #1).
+Write a fast-paced ~20-24 second countdown ranking script with EXACTLY 5 scenes ordered from Rank 5 down to Rank 1 (#5 -> #4 -> #3 -> #2 -> #1).
 
-Rules:
-1. Keep each narration ULTRA-SHORT and punchy (6 to 10 spoken words, ~3.5 seconds per clip), e.g. "Number 5, Paws! So polite!", ..., "And number 1, Pure Chaos!"
-2. Provide `banner_top` (2-3 words, e.g. "Ranking BEST"), `banner_highlight` (2-3 words, e.g. "POLITE PETS"), and `banner_subhook` (e.g. "(Don't miss the last one!)").
-3. Each scene MUST include `rank` (5 down to 1), `rank_label` (1-3 punchy words for the floating leaderboard like "Paws", "Cuddle Time", "Zero Chill", "Lion King"), `visual_caption` (1-3 BIG reaction words for bottom overlay like "PAWS!", "SO EVIL?!"), and `visual_query` (cat/dog B-roll keywords).
-4. Output ONLY valid JSON:
+Retention & Comment-Bait Rules:
+1. Scene 1 (#5) MUST start with a 3-word curiosity hook before/with #5 (e.g. "Wait for #1! Number 5..."), keeping each scene 7 to 11 punchy spoken words.
+2. Scene 4 (#2) should spark mild ranking debate (e.g. "Number 2 had me dying, lowkey robbed of #1!").
+3. Scene 5 (#1) MUST end with a punchy comment question ("And number 1, pure legend — was number 2 robbed? Comment!").
+4. Provide `banner_top` (2-3 words), `banner_highlight` (2-3 words), and `banner_subhook` (e.g. "(#2 was ROBBED?!)" or "(Rate #1 1-10 👇)").
+5. Each scene MUST include `rank` (5 down to 1), `rank_label` (1-3 funny words), `visual_caption` (1-3 BIG reaction words), and `visual_query`.
+6. Output ONLY valid JSON:
 {{
-  "title": "Viral title under 65 chars",
-  "description": "2-sentence description asking viewers which rank won",
+  "title": "High-CTR mobile title under 58 chars with 1 emoji",
+  "description": "2-sentence description asking viewers which rank won + debate prompt",
   "tags": ["pet ranking", "cat shorts", "dog shorts", "shorts", ...],
   "hashtags": ["#Shorts", "#Cats", "#Dogs", "#PetRanking"],
   "thumbnail_headline": "TOP 5 PETS",
   "banner_top": "Ranking BEST",
   "banner_highlight": "POLITE PETS",
-  "banner_subhook": "(Don't miss the last one!)",
+  "banner_subhook": "(#2 was ROBBED?!)",
   "hook": "Opening punchline",
   "scenes": [
     {{
       "scene_number": 1,
       "rank": 5,
       "rank_label": "Polite Paws",
-      "narration": "Number 5, politely asking for a tiny treat.",
+      "narration": "Wait for number 1! Number 5, politely asking for snacks.",
       "visual_query": "polite kitten",
-      "visual_caption": "PAWS!",
+      "visual_caption": "SO POLITE!",
       "mood": "hook"
     }}
   ]
@@ -210,75 +212,148 @@ def _smart_ranking_fallback_script(candidate: TopicCandidate, niche: str) -> Sho
     preset = NICHE_PRESETS.get(niche, NICHE_PRESETS["pet_ranking"])
     title_clean = re.sub(r"\s+", " ", candidate.title).strip().rstrip(".")
     lower_t = title_clean.lower()
-    subhook = "(Don't miss the last one!)"
+    subhook = "(#2 was ROBBED?!)"
 
-    if "polite" in lower_t:
-        banner_top, banner_hi = "Ranking BEST", "POLITE PETS"
+    if "sleep" in lower_t or "nap" in lower_t:
+        banner_top, banner_hi = "Ranking SLEEPIEST", "PUPPIES EVER"
+        subhook = "(Wait for #1 😂)"
         entries = [
-            (5, "Dap-Up", "Number 5, giving a polite little handshake before anything else happens!", "POLITE PAW!", "polite kitten", "hook"),
-            (4, "Hello!", "Number 4, politely greeting everybody in the room with gentle paws!", "HELLO!", "cute cat", "intriguing"),
-            (3, "Paws", "Number 3, holding hands so gently like a tiny furry gentleman!", "PAWS!", "puppy paw", "tension"),
-            (2, "Wait Turn", "Number 2, patiently waiting for treats without making a single sound!", "SO POLITE!", "gentle dog", "reveal"),
-            (1, "True Angel", "And number 1, the sweetest, most polite little sweetheart you will ever meet!", "PURE ANGEL!", "happy kitten", "outro"),
+            (5, "Nap Pile", "Wait till the end! Number 5, sleeping in a giant puppy pile!", "SO COZY!", "sleeping puppies", "hook"),
+            (4, "Out Cold", "Number 4, completely knocked out without a single care in the world!", "OUT COLD!", "sleeping kitten", "intriguing"),
+            (3, "Grass Nap", "Number 3, literally fell asleep right on top of the lawn!", "NAP TIME!", "dog resting grass", "tension"),
+            (2, "Couch Potato", "Number 2 is pure mood, honestly got robbed of number 1!", "ROBBED?!", "little cats lying", "reveal"),
+            (1, "Deep Sleep", "And number 1, sleeping harder than a full-time worker! Rate 1 to 10!", "RATE 1-10!", "puppy sleeping", "outro"),
+        ]
+    elif "boss" in lower_t or "tiny" in lower_t:
+        banner_top, banner_hi = "Ranking TINY", "BIG BOSSES"
+        subhook = "(Last one runs the house!)"
+        entries = [
+            (5, "Cool Shades", "Watch till the end! Number 5, wearing shades like he pays the rent!", "LIKE A BOSS!", "cat glasses", "hook"),
+            (4, "Tiny Rebel", "Number 4, tiny body with ten times the attitude of a lion!", "TINY ROAR!", "kittens fighting", "intriguing"),
+            (3, "Sneak Ambush", "Number 3, hiding outside ready to ambush anything that moves!", "AMBUSH!", "kitten hiding", "tension"),
+            (2, "Mini Guard", "Number 2 stands on business! How is this only number 2?!", "SO TOUGH!", "corgi puppy", "reveal"),
+            (1, "The CEO", "And number 1, the real CEO of the house! Comment your favorite!", "THE CEO!", "cute puppy", "outro"),
+        ]
+    elif "attitude" in lower_t or "dramatic" in lower_t:
+        banner_top, banner_hi = "Ranking PURE", "PET ATTITUDE"
+        subhook = "(#2 had ZERO chill!)"
+        entries = [
+            (5, "Shades On", "Watch till the end! Number 5, ignoring everybody in dark sunglasses!", "TOO COOL!", "cat glasses", "hook"),
+            (4, "Eye Roll", "Number 4, staring like you just ruined his entire afternoon!", "SIDE EYE!", "white cat", "intriguing"),
+            (3, "Zero Chill", "Number 3, panting loudly until somebody gives nonstop belly rubs!", "BELLY RUBS!", "panting dog", "tension"),
+            (2, "Main Character", "Number 2 has main character syndrome, lowkey robbed of number 1!", "ROBBED?!", "dog petted", "reveal"),
+            (1, "Drama King", "And number 1, undefeated drama royalty! Was number 2 better? Comment!", "DRAMA KING!", "playful black cat", "outro"),
+        ]
+    elif "sneak" in lower_t or "red-handed" in lower_t:
+        banner_top, banner_hi = "Ranking SNEAKIEST", "KITTENS EVER"
+        subhook = "(Caught in 4K 📸)"
+        entries = [
+            (5, "Bush Spy", "Watch till the end! Number 5, hiding in the bushes like a ninja!", "NINJA CAT!", "kitten hiding", "hook"),
+            (4, "Toy Hunter", "Number 4, eyes locked onto the target with zero blinking!", "LOCKED IN!", "playful black cat", "intriguing"),
+            (3, "Play Fight", "Number 3, sneaking up on siblings in broad daylight!", "CAUGHT!", "kittens fighting", "tension"),
+            (2, "Innocent Look", "Number 2 pretending nothing happened — definitely robbed of number 1!", "INNOCENT?!", "kitten lying", "reveal"),
+            (1, "Mastermind", "And number 1, caught in 4K! Which rank wins? Drop a comment!", "IN 4K 📸", "cute kitten", "outro"),
+        ]
+    elif "hungry" in lower_t or "snack" in lower_t:
+        banner_top, banner_hi = "Ranking HUNGRIEST", "SNACK BEGGARS"
+        subhook = "(Wait for #1 😂)"
+        entries = [
+            (5, "Snack Squad", "Watch till the end! Number 5, whole puppy squad racing for dinner!", "SNACK TIME!", "hungry puppies", "hook"),
+            (4, "Bowl Patrol", "Number 4, checking the empty bowl every thirty seconds!", "MORE FOOD!", "border collie bowl", "intriguing"),
+            (3, "Grass Eater", "Number 3, got impatient and started snacking on the grass!", "NO WAY!", "puppy eating grass", "tension"),
+            (2, "Tiny Feast", "Number 2, defending every crumb — honestly should be number 1!", "ROBBED?!", "homeless kittens eating", "reveal"),
+            (1, "Feed Me Now", "And number 1, zero shame begging for treats! Rate 1 to 10 below!", "FEED ME!", "happy dog", "outro"),
+        ]
+    elif "smile" in lower_t or "happy" in lower_t:
+        banner_top, banner_hi = "Ranking PUREST", "HAPPY SMILES"
+        subhook = "(Guaranteed smile ❤️)"
+        entries = [
+            (5, "Big Smile", "Watch till the end! Number 5, happiest tongue-out smile ever!", "SO HAPPY!", "panting dog", "hook"),
+            (4, "Park Sprint", "Number 4, sprinting across the park just loving life!", "ZOOMIES!", "corgi running", "intriguing"),
+            (3, "Head Pats", "Number 3, melting instantly from five seconds of head pats!", "PURE JOY!", "dog petted", "tension"),
+            (2, "Toy Joy", "Number 2, happiest wiggle ever — how was this not number 1?!", "SO CUTE!", "corgi puppy playing", "reveal"),
+            (1, "Sunshine", "And number 1, pure sunshine in fur! Which one made you smile?", "PURE GOLD!", "happy dog", "outro"),
+        ]
+    elif "smart" in lower_t or "outsmart" in lower_t:
+        banner_top, banner_hi = "Ranking SMARTEST", "GENIUS PETS"
+        subhook = "(200 IQ pets 🧠)"
+        entries = [
+            (5, "200 IQ Look", "Watch till the end! Number 5, looking cooler and smarter than us!", "200 IQ!", "cat glasses", "hook"),
+            (4, "Listening Pro", "Number 4, sitting politely like he understands every single word!", "GENIUS!", "puppy sitting", "intriguing"),
+            (3, "Toy Tracker", "Number 3, predicting every move before it even happens!", "FAST BRAIN!", "playful black cat", "tension"),
+            (2, "Food Tactician", "Number 2 outsmarted the whole bowl routine — robbed of number 1!", "OUTSMARTED!", "border collie bowl", "reveal"),
+            (1, "Einstein Pet", "And number 1, actual furry genius! Comment which rank was smartest!", "EINSTEIN!", "corgi puppy", "outro"),
+        ]
+    elif "polite" in lower_t:
+        banner_top, banner_hi = "Ranking BEST", "POLITE PETS"
+        subhook = "(So respectful 🐾)"
+        entries = [
+            (5, "Gentle Sit", "Watch till the end! Number 5, sitting like a true little gentleman!", "SO POLITE!", "puppy sitting", "hook"),
+            (4, "Soft Pats", "Number 4, politely waiting for gentle chin scratches!", "GENTLE!", "dog petted", "intriguing"),
+            (3, "Quiet Kitty", "Number 3, relaxing calmly like royalty in the armchair!", "ROYALTY!", "little cats lying", "tension"),
+            (2, "Good Boy", "Number 2 waited with zero barking — lowkey robbed of number 1!", "GOOD BOY!", "corgi puppy", "reveal"),
+            (1, "Pure Angel", "And number 1, sweetest angel ever! Rate this pup 1 to 10!", "PURE ANGEL!", "cute kitten", "outro"),
         ]
     elif "cuddle" in lower_t:
-        banner_top, banner_hi = "Ranking CUTEST", "DEMANDING CUDDLES"
-        subhook = "(Last one won't let go!)"
+        banner_top, banner_hi = "Ranking CUTEST", "CUDDLE PETS"
+        subhook = "(Won't let go! 🥺)"
         entries = [
-            (5, "Stay Here", "Number 5, refusing to let you leave the room without extra cuddles!", "STAY HERE!", "cute kitten", "hook"),
-            (4, "Shoulder Hug", "Number 4, climbing straight onto your shoulder for a warm hug!", "CUTIE!", "fluffy dog", "intriguing"),
-            (3, "Snuggles", "Number 3, demanding non-stop belly rubs and attention right this second!", "CUDDLE TIME?!", "cuddle kitten", "tension"),
-            (2, "So Clingy", "Number 2, maximum clingy mode unlocked and zero personal space left!", "SO CLINGY!", "sleepy puppy", "reveal"),
-            (1, "Won't Let Go", "And number 1, literally hugging onto your arm and never letting go!", "HUG ME!", "happy cat", "outro"),
+            (5, "Armchair Nap", "Watch till the end! Number 5, curling up right next to you!", "CUDDLE ME!", "little cats lying", "hook"),
+            (4, "Belly Rubs", "Number 4, leaning in for nonstop lawn cuddles!", "SO SWEET!", "dog petted", "intriguing"),
+            (3, "Pile Hugs", "Number 3, maximum puppy pile snuggle mode activated!", "PUPPY PILE!", "sleeping puppies", "tension"),
+            (2, "Zero Space", "Number 2 refuses personal space — honestly deserved number 1!", "SO CLINGY!", "pet owner cat", "reveal"),
+            (1, "Forever Hug", "And number 1, hugging you nonstop! Comment your top pick!", "HUG ME!", "happy cat", "outro"),
         ]
     elif "angry" in lower_t:
         banner_top, banner_hi = "Ranking ANGRY", "BUT CUTE PETS"
+        subhook = "(Zero real damage 😂)"
         entries = [
-            (5, "No Touch", "Number 5, acting super tough even though nobody is actually scared!", "NO TOUCH!", "angry cat", "hook"),
-            (4, "Meow Snake", "Number 4, delivering a tiny fierce hiss with zero actual damage!", "TINY ROAR!", "feisty kitten", "intriguing"),
-            (3, "Side Eye", "Number 3, throwing the most dramatic side eye in pet history!", "SIDE EYE!", "dramatic dog", "tension"),
-            (2, "So Evil", "Number 2, quietly plotting pure adorable chaos from the living room!", "SO EVIL!", "grumpy cat", "reveal"),
-            (1, "Tiny Boss", "And number 1, furious yet way too cute to ever take seriously!", "TINY BOSS!", "cute puppy", "outro"),
+            (5, "Tough Guy", "Watch till the end! Number 5, acting tough in tiny sunglasses!", "NO TOUCH!", "cat glasses", "hook"),
+            (4, "Tiny Battle", "Number 4, fierce kitten showdown with zero actual damage!", "TINY ROAR!", "kittens fighting", "intriguing"),
+            (3, "Ambush Mode", "Number 3, plotting an attack from behind the chair!", "SIDE EYE!", "kitten hiding", "tension"),
+            (2, "Mean Mug", "Number 2 is giving pure grumpy boss energy — robbed of #1!", "SO EVIL!", "playful black cat", "reveal"),
+            (1, "Furious Cutie", "And number 1, way too cute to ever scare anyone! Agree or nah?", "TINY BOSS!", "cute puppy", "outro"),
         ]
     elif "fall" in lower_t or "fail" in lower_t:
         banner_top, banner_hi = "Ranking FUNNIEST", "PET FAILS"
+        subhook = "(#2 made me cry laughing 💀)"
         entries = [
-            (5, "Slippery", "Number 5, zero traction on the floor during a full speed turn!", "WHOOPS!", "funny cat fall", "hook"),
-            (4, "Missed Jump", "Number 4, calculating that living room jump completely wrong!", "MISSED!", "cat jump", "intriguing"),
-            (3, "Lion King", "Number 3, classic brother help me cliffhanger moment right here!", "LION KING!", "playful kitten", "tension"),
-            (2, "Wipeout", "Number 2, full speed crash landing straight into the soft cushions!", "WIPEOUT!", "clumsy puppy", "reveal"),
-            (1, "Gravity Won", "And number 1, gravity undefeated and taking zero prisoners today!", "GRAVITY WON!", "funny dog", "outro"),
+            (5, "Grass Wipeout", "Watch till the end! Number 5, tripping full speed in the grass!", "WHOOPS!", "corgi running", "hook"),
+            (4, "Clumsy Scrap", "Number 4, tumbling headfirst during a dramatic kitten duel!", "TUMBLED!", "kittens fighting", "intriguing"),
+            (3, "Snack Fail", "Number 3, trying to eat grass instead of real food!", "WRONG SNACK!", "puppy grass", "tension"),
+            (2, "Ball Miss", "Number 2 completely mistimed that sprint — should be #1!", "ROBBED?!", "corgi chasing ball", "reveal"),
+            (1, "Gravity Won", "And number 1, gravity staying undefeated! Rate that fail 1 to 10!", "GRAVITY WON!", "playful black cat", "outro"),
         ]
-    elif "soccer" in lower_t or "zoom" in lower_t:
-        banner_top, banner_hi = "Ranking BEST", "PET SAVES"
+    elif "soccer" in lower_t or "zoom" in lower_t or "corgi" in lower_t or "chill" in lower_t:
+        banner_top, banner_hi = "Ranking FASTEST", "PET ZOOMIES"
+        subhook = "(Full speed chaos ⚡)"
         entries = [
-            (5, "Turbo Run", "Number 5, full stadium sprint across the yard at top speed!", "TURBO!", "dog running", "hook"),
-            (4, "Goalie Paw", "Number 4, pulling off an insane reflex save out of nowhere!", "WHAT A SAVE!", "cat playing ball", "intriguing"),
-            (3, "Meower", "Number 3, flying through the air like prime Manuel Meower!", "MANUEL MEOWER!", "jumping cat", "tension"),
-            (2, "Dribble Pro", "Number 2, ankle-breaker dribble moves past every defender on the floor!", "ANKLE BREAKER!", "puppy ball", "reveal"),
-            (1, "Champion", "And number 1, undefeated world champion claiming the trophy right here!", "CHAMPION!", "happy dog", "outro"),
+            (5, "Ball Chaser", "Watch till the end! Number 5, corgi locked onto that tennis ball!", "TURBO!", "corgi chasing ball", "hook"),
+            (4, "Park Sprint", "Number 4, maximum overdrive across the entire green field!", "FULL SPEED!", "corgi running", "intriguing"),
+            (3, "Toy Reflex", "Number 3, cat-like goalie reflexes locking onto every bounce!", "WHAT A SAVE!", "playful black cat", "tension"),
+            (2, "Zoom Tackle", "Number 2 brought pure chaos — lowkey robbed of number 1!", "ZERO CHILL!", "corgi puppy playing", "reveal"),
+            (1, "Champion", "And number 1, undefeated zoomies world champion! Comment yours!", "CHAMPION!", "happy dog", "outro"),
         ]
     else:
         banner_top, banner_hi = "Ranking BEST", "PET MOMENTS"
+        subhook = "(Was #2 robbed?!)"
         entries = [
-            (5, "Polite Paws", "Number 5, tiny fearless paws stealing the whole spotlight right away!", "WAIT FOR IT!", "cute kitten", "hook"),
-            (4, "Turbo Digger", "Number 4, digging at full speed like buried treasure is underneath!", "DIGGING!", "dog digging", "intriguing"),
-            (3, "Zero Chill", "Number 3, pure chaotic zoomies mode activated across the room!", "ZERO CHILL!", "playful puppy", "tension"),
-            (2, "Dramatic", "Number 2, acting like the main character in every single frame!", "DRAMATIC!", "funny cat", "reveal"),
-            (1, "Pure Chaos", "And number 1, unstoppable goofy chaos stealing the entire show today!", "PURE CHAOS!", "happy dog", "outro"),
+            (5, "Cool Shades", "Watch till the end! Number 5, pure superstar energy from second one!", "SUPERSTAR!", "cat glasses", "hook"),
+            (4, "Ball Sprint", "Number 4, full turbo chase across the grass!", "TURBO!", "corgi chasing ball", "intriguing"),
+            (3, "Ninja Eyes", "Number 3, stalking that toy like a tiny furry panther!", "ZERO CHILL!", "playful black cat", "tension"),
+            (2, "Nap Squad", "Number 2 is pure serotonin — how was this not number 1?!", "ROBBED?!", "sleeping puppies", "reveal"),
+            (1, "Pure Chaos", "And number 1, stealing the entire crown! Rate 1 to 10 below!", "PURE GOLD!", "happy dog", "outro"),
         ]
 
-    kw_pool = [k for k in (candidate.keywords or []) if len(k.strip()) >= 3]
     scenes: list[SceneCue] = []
     for idx, (rank, label, narration, reaction_pop, default_q, mood) in enumerate(entries):
-        query = kw_pool[idx] if idx < len(kw_pool) else default_q
         scenes.append(
             SceneCue(
                 scene_number=idx + 1,
                 rank=rank,
                 rank_label=label,
                 narration=narration,
-                visual_query=query,
+                visual_query=default_q,
                 visual_caption=reaction_pop,
                 mood=mood,
             )
@@ -289,9 +364,9 @@ def _smart_ranking_fallback_script(candidate: TopicCandidate, niche: str) -> Sho
         topic=candidate.title,
         title=title_clean[:78],
         description=(
-            f"{title_clean} — {subhook}\n\n"
+            f"{title_clean}\n\n"
             f"{candidate.summary}\n\n"
-            "Which rank was your favorite (#5 to #1)? Comment below and subscribe!"
+            "Was #2 robbed or did #1 deserve it? Rate #1 from 1-10 in the comments!"
         ),
         tags=[w.lower() for w in words[:6]] + ["pet ranking", "cat shorts", "dog shorts", "ranking shorts", "funny pets"],
         hashtags=list(preset.get("hashtags", ["#Shorts", "#Pets"])),

@@ -119,22 +119,21 @@ def assemble_short_video(
         last_idx = len(scene_starts) - 1
         for i, start_sec in enumerate(scene_starts[:6]):
             delay_ms = max(0, int(round(start_sec * 1000)))
-            # Transition whoosh right on every clip entrance (except t=0)
-            if i > 0:
-                w_ms = max(0, delay_ms - 120)
-                inputs.extend(["-i", str(whoosh_wav)])
-                filter_parts.append(f"[{next_idx}:a]adelay={w_ms}|{w_ms},volume=0.45[w{i}]")
-                mix_labels.append(f"[w{i}]")
-                next_idx += 1
+            # Immediate opening air-whoosh at t=0s and right before each cut
+            w_ms = 0 if i == 0 else max(0, delay_ms - 110)
+            inputs.extend(["-i", str(whoosh_wav)])
+            filter_parts.append(f"[{next_idx}:a]adelay={w_ms}|{w_ms},volume=0.42[w{i}]")
+            mix_labels.append(f"[w{i}]")
+            next_idx += 1
 
             # Rank #1 gets the dramatic bass boom impact; #5-#2 get crisp bubble pop ding
             if i == last_idx:
                 inputs.extend(["-i", str(boom_wav)])
-                filter_parts.append(f"[{next_idx}:a]adelay={delay_ms}|{delay_ms},volume=0.52[b{i}]")
+                filter_parts.append(f"[{next_idx}:a]adelay={delay_ms}|{delay_ms},volume=0.56[b{i}]")
                 mix_labels.append(f"[b{i}]")
             else:
                 inputs.extend(["-i", str(pop_wav)])
-                filter_parts.append(f"[{next_idx}:a]adelay={delay_ms}|{delay_ms},volume=0.44[p{i}]")
+                filter_parts.append(f"[{next_idx}:a]adelay={delay_ms}|{delay_ms},volume=0.45[p{i}]")
                 mix_labels.append(f"[p{i}]")
             next_idx += 1
 
@@ -147,6 +146,8 @@ def assemble_short_video(
         "-y",
         "-loglevel",
         "error",
+        "-err_detect",
+        "ignore_err",
         *inputs,
         "-filter_complex",
         ";".join(filter_parts),

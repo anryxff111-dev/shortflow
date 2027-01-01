@@ -2,8 +2,8 @@ name: Auto Publish YouTube Short
 
 on:
   schedule:
-    # Twice daily at 13:00 UTC (6:30 PM IST) and 21:00 UTC (2:30 AM IST)
-    - cron: "0 13,21 * * *"
+    # Twice daily at global Shorts prime-time: 15:00 UTC (8:30 PM IST / 10 AM EST) & 23:00 UTC (6 PM EST)
+    - cron: "0 15,23 * * *"
   workflow_dispatch:
     inputs:
       niche:
@@ -58,11 +58,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Restore topic memory cache (avoid repeating topics)
+      - name: Restore topic & clip memory cache (avoid repeating topics or clips)
         if: steps.check_secrets.outputs.ready == 'true'
         uses: actions/cache@v4
         with:
-          path: data/automator.db
+          path: |
+            data/automator.db
+            data/cache/pets/recent_clips.json
           key: topic-history-${{ github.run_id }}
           restore-keys: |
             topic-history-
