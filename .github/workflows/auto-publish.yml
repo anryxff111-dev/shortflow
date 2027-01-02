@@ -2,8 +2,8 @@ name: Auto Publish YouTube Short
 
 on:
   schedule:
-    # Twice daily at global Shorts prime-time: 15:00 UTC (8:30 PM IST / 10 AM EST) & 23:00 UTC (6 PM EST)
-    - cron: "0 15,23 * * *"
+    # Twice daily spaced 12h apart at top-performing Shorts slots: 01:00 UTC (6:30 AM IST / 8 PM EST) & 13:00 UTC (6:30 PM IST / 8 AM EST)
+    - cron: "0 1,13 * * *"
   workflow_dispatch:
     inputs:
       niche:

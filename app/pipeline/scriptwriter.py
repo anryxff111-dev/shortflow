@@ -58,7 +58,7 @@ def _sanitize_seo(script: ShortScript, niche: str) -> ShortScript:
     hashtags = hashtags[:6]
 
     title = re.sub(r"\s+", " ", script.title).strip()
-    if preset.get("layout_mode") != "ranking" and "#shorts" not in title.lower() and len(title) <= 85:
+    if "#shorts" not in title.lower() and len(title) <= 85:
         title = f"{title} #Shorts"
     if len(title) > 95:
         title = title[:92].rstrip() + "..."
@@ -298,8 +298,8 @@ def _smart_ranking_fallback_script(candidate: TopicCandidate, niche: str) -> Sho
         banner_top, banner_hi = "Ranking ADORABLE", "PET MOMENTS"
         subhook = "(Which one healed you?)"
         entries = [
-            (5, "Car Ride", "Watch this! Number 5, loving the car view.", "ROAD TRIP!", "car window cute dog", "hook"),
-            (4, "Curiosity", "Number 4, sweetest head tilt you will see.", "SO CUTE!", "curiosity camera looking dog", "intriguing"),
+            (5, "Head Tilt", "Watch this! Number 5, sweetest head tilt ever.", "SO CUTE!", "curiosity camera looking dog", "hook"),
+            (4, "Car Ride", "Number 4, loving that breezy car window view.", "ROAD TRIP!", "car window cute dog", "intriguing"),
             (3, "Bath Time", "Number 3, wet puppy melting every heart.", "MELTING!", "bathtub wet puppy dog", "tension"),
             (2, "Belly Rubs", "Number 2, pure corgi heaven — robbed?!", "ROBBED?!", "belly rubbed corgi", "reveal"),
             (1, "Puppy Pile", "And number 1, ultimate cozy puppy pile! Comment!", "PURE GOLD!", "sleeping pile puppies group", "outro"),
@@ -319,7 +319,7 @@ def _smart_ranking_fallback_script(candidate: TopicCandidate, niche: str) -> Sho
             )
         )
 
-    words = [w for w in re.findall(r"[A-Za-z0-9']+", title_clean) if len(w) > 2]
+    words = [w for w in re.findall(r"[A-Za-z0-9']+", title_clean) if len(w) > 3]
     script = ShortScript(
         topic=candidate.title,
         title=title_clean[:78],
@@ -328,7 +328,19 @@ def _smart_ranking_fallback_script(candidate: TopicCandidate, niche: str) -> Sho
             f"{candidate.summary}\n\n"
             "Was #2 robbed or did #1 deserve it? Rate #1 from 1-10 in the comments!"
         ),
-        tags=[w.lower() for w in words[:6]] + ["pet ranking", "cat shorts", "dog shorts", "ranking shorts", "cute pets"],
+        tags=[
+            "pet ranking",
+            "funny pets",
+            "cute dogs",
+            "cute cats",
+            "cute puppies",
+            "cute kittens",
+            "try not to laugh",
+            "dog shorts",
+            "cat shorts",
+            "ranking shorts",
+            "viral pets",
+        ] + [w.lower() for w in words[:3]],
         hashtags=list(preset.get("hashtags", ["#Shorts", "#Pets"])),
         thumbnail_headline=f"TOP 5 {banner_hi}"[:24],
         hook=scenes[0].narration,
